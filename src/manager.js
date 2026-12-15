@@ -1,0 +1,291 @@
+import { optionsFor, responder } from './validation-model.js'
+import { hash, scan, register, standardTools } from './adapter.js'
+import { normalize } from './store.js'
+import { probe } from './probe.js'
+import { lookup, upgradeNotes } from './note-cache.js'
+import { analyze } from './analysis.js'
+import { models } from './llm.js'
+import { ask } from './assistant.js'
+
+export async function createManager(ctx, store, runProbe = probe) {
+  const active = new Map(),
+    issues = new Map(),
+    requests = new Map()
+  let busy = false,
+    progress = null,
+    closed = false
+  const current = () => store.get()
+  const saveRecord = (record) => {
+    const records = [...current().records]
+    const index = records.findIndex((r) => r.id === record.id)
+    records[index < 0 ? records.length : index] = record
+    return store.save({ records })
+  }
+  async function enable(p) {
+    if (closed) throw Error('插件已停用')
+    const dispose = await register(ctx, p)
+    if (closed) {
+      await dispose()
+      throw Error('插件已停用')
+    }
+    active.set(p.id, dispose)
+  }
+  async function disable(id) {
+    await active.get(id)?.()
+    active.delete(id)
+  }
+  ctx.effect(
+    () => async () => {
+      closed = true
+      for (const controller of requests.values()) controller.abort()
+      for (const id of active.keys()) await disable(id)
+    },
+    'studio:presets',
+  )
+  for (const r of current().records) {
+    if (!r.active || r.disabled) continue
+    try {
+      if (!/^studio-[a-f0-9-]{36}$/.test(r.id) || r.active.id !== r.id) throw Error('预设标识无效')
+      const catalog = await scan(ctx)
+      if (catalog.signature !== r.active.signature) throw Error('标准预设或工具已变更，请重新验证后启用')
+      await enable(r.active)
+    } catch (e) {
+      issues.set(r.id, e.message)
+    }
+  }
+  async function view(model = null, upgrade = false) {
+    let catalog
+    try {
+      catalog = await scan(ctx)
+    } catch (e) {
+      catalog = {
+        tools: [],
+        components: [],
+        plugins: [],
+        extras: [],
+        unavailable: e.message,
+      }
+    }
+    let { notes, records } = current()
+    if (upgrade && model?.model && model?.provider) {
+      const next = upgradeNotes(notes, [...catalog.tools, ...catalog.components], model)
+      if (next !== notes) await store.save({ notes: next })
+      notes = next
+    }
+    return {
+      ...catalog,
+      model,
+      components: catalog.components.map((t) => ({
+        ...t,
+        ...lookup(notes, t, model),
+      })),
+      tools: catalog.tools.map((t) => ({
+        ...t,
+        ...lookup(notes, t, model),
+      })),
+      records: records.map((r) => ({
+        ...r,
+        loaded: active.has(r.id),
+        issue: issues.get(r.id),
+      })),
+      progress,
+      busy,
+    }
+  }
+  async function change(action, body) {
+    if (action === 'cancelAsk') {
+      requests.get(body.requestId)?.abort()
+      return { ok: true }
+    }
+    if (action === 'ask') {
+      const id = body.requestId
+      if (closed || typeof id !== 'string' || !id || requests.has(id)) throw Error('请求无效')
+      const controller = new AbortController()
+      requests.set(id, controller)
+      try {
+        const tools = await standardTools(ctx)
+        return await ask(ctx.get('llm'), tools, current().notes, body, controller.signal)
+      } finally {
+        requests.delete(id)
+      }
+    }
+    if (action === 'state') return view(body?.model)
+    if (action === 'testModels') return optionsFor(body.source, ctx.get('llm'))
+    if (action === 'models') return models(ctx.get('llm'))
+    if (action === 'progress') return progress
+    if (busy) throw Error('有操作正在进行，请稍后重试')
+    busy = true
+    try {
+      if (action === 'selectAnalysis') return await view(body.model, true)
+      let { records, notes } = current()
+      const model = body.model
+      const bodySaved = body.saved
+      const test = body.test
+      if (
+        action === 'verify' &&
+        (!['online', 'local'].includes(test?.source) || !test.model || !test.provider)
+      )
+        throw Error('请先选择测试模型')
+      const fingerprint = action === 'verify' ? hash([test.source, test.provider, test.model]) : null
+      const prev = records.find((r) => r.id === body.id)
+
+      const loaded = prev && active.has(prev.id)
+      if (action === 'toggle') {
+        if (!prev?.active || prev.active.id !== body.id || !/^studio-[a-f0-9-]{36}$/.test(body.id))
+          throw Error('请先验证预设')
+        if (body.enabled) {
+          if ((await scan(ctx)).signature !== prev.active.signature) {
+            await saveRecord({ ...prev, disabled: false })
+            issues.set(prev.id, '环境变化，请重新验证')
+            return { needsCheck: true }
+          }
+          if (!loaded) await enable(prev.active)
+        } else await disable(prev.id)
+        try {
+          await saveRecord({ ...prev, disabled: !body.enabled })
+          issues.delete(prev.id)
+        } catch (e) {
+          if (!loaded) await disable(prev.id)
+          else if (!active.has(prev.id)) await enable(prev.active)
+          throw e
+        }
+        return { ok: true }
+      }
+      if (action === 'remove') {
+        if (!prev) throw Error('未找到自定义预设')
+        await disable(prev.id)
+        try {
+          await store.save({ records: records.filter((r) => r !== prev) })
+        } catch (e) {
+          if (loaded) await enable(prev.active)
+          throw e
+        }
+        issues.delete(prev.id)
+        progress = null
+      } else if (action === 'analyze') {
+        const catalog = await scan(ctx)
+
+        if (!model) return { empty: true }
+        const items = body.scope === 'components' ? catalog.components : catalog.tools
+        const upgraded = upgradeNotes(notes, items, model)
+        if (upgraded !== notes) await store.save({ notes: upgraded })
+        notes = upgraded
+        let pending = items.filter((t) => !lookup(notes, t, model).note)
+        if (!pending.length) return { duplicate: true }
+        let saved = notes
+        do {
+          saved = await analyze(ctx.get('llm'), model, pending, saved)
+          await store.save({ notes: saved })
+          pending = pending.slice(20)
+        } while (body.all && pending.length && !closed)
+      } else if (['draft', 'verify'].includes(action)) {
+        const catalog = await scan(ctx)
+
+        const names = catalog.tools.map((t) => t.name)
+        if (action === 'verify' && body.saved && !prev) throw Error('未找到自定义预设')
+        if (action === 'verify' && prev && body.saved) {
+          const target = prev.draft || prev.active
+          if (!target || prev.disabled) throw Error('请先启用预设')
+          if (
+            !prev.draft &&
+            loaded &&
+            !prev.error &&
+            prev.baseline &&
+            prev.fingerprint === fingerprint &&
+            target.signature === catalog.signature
+          )
+            return { duplicate: true }
+          const removed = prev.baseline?.filter((n) => !names.includes(n)) || []
+          if (removed.length && prev.review !== catalog.signature) return { removed }
+          body = { ...target, signature: catalog.signature }
+        }
+        if (body.signature !== catalog.signature) throw Error('扫描结果已变化，请刷新后再保存')
+        const p = normalize(body, records, catalog)
+        const roster = await ctx.agentPresets.list()
+        if (
+          roster.some((x) => x.id !== p.id && (x.name === p.name || x.id === p.name)) ||
+          p.name === '标准模式'
+        )
+          throw Error('预设名称已使用')
+
+        const baseline = prev?.baseline || names
+        const added = names.filter((n) => !baseline.includes(n))
+        if (
+          action === 'draft' &&
+          prev &&
+          !prev.error &&
+          JSON.stringify(prev.draft || prev.active) === JSON.stringify(p) &&
+          prev.baseline
+        ) {
+          if (prev.added?.length) await saveRecord({ ...prev, added: [] })
+          return { id: p.id }
+        }
+        const draft = {
+          ...prev,
+          baseline,
+          review: action === 'draft' ? catalog.signature : prev?.review,
+          id: p.id,
+          draft: p,
+          error: undefined,
+          failure: undefined,
+          added: undefined,
+        }
+        await saveRecord(draft)
+        progress = null
+        if (action === 'verify') {
+          const step = (percent, label) => {
+            progress = { id: p.id, percent, label }
+          }
+          let stage = 1
+          step(15, '配置和标准预设已检查')
+          try {
+            stage = 2
+            step(35, '正在运行隔离的 DSH 请求')
+            const result = await runProbe(p, step, responder(test, ctx.get?.('llm')))
+            step(75, '临时数据已清理，正在核对宿主配置')
+            if ((await scan(ctx)).signature !== catalog.signature) throw Error('验证期间工具清单变化，请重试')
+            stage = 3
+            const wasLoaded = active.has(p.id)
+            await disable(p.id)
+            try {
+              await enable(p)
+              step(95, '正在保存验证结果')
+              await saveRecord({
+                id: p.id,
+                baseline: names,
+                added,
+                active: p,
+                result,
+                fingerprint,
+                verifiedAt: Date.now(),
+              })
+            } catch (e) {
+              await disable(p.id)
+              if (wasLoaded) await enable(prev.active)
+              throw e
+            }
+            issues.delete(p.id)
+            step(100, '成功')
+          } catch (e) {
+            const message = e.killed
+              ? '无头测试超时'
+              : e.cmd
+                ? '无头 DSH 未完成，请检查宿主版本与路径'
+                : e.message.slice(0, 200)
+            progress = { ...progress, stage, failed: true, label: message }
+            if (message === '测试模型不可用') {
+              if (prev && bodySaved) await saveRecord(prev)
+              return { id: p.id, progress, serviceError: true }
+            }
+            await saveRecord({ ...draft, failure: stage, error: message })
+          }
+        }
+        return { id: p.id, progress }
+      } else throw Error('不支持的操作')
+      return { ok: true }
+    } finally {
+      busy = false
+    }
+  }
+  return change
+}

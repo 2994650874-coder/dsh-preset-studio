@@ -1,0 +1,234 @@
+@scope (.ps-root) {
+  .editor {
+    --side: clamp(280px, 25% + 5px, 406px);
+  }
+  .helpToggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-5px);
+    transition:
+      opacity 0.2s ease,
+      transform 0.2s ease;
+  }
+  .helpToggle.visible {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+  .helpToggle[aria-expanded='true'] {
+    background: var(--hover);
+  }
+  .helpToggle svg,
+  .helper svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .helper {
+    position: absolute;
+    top: 57px;
+    right: 21px;
+    bottom: 68px;
+    width: calc(var(--side) - 13px);
+    display: flex;
+    flex-direction: column;
+    z-index: 6;
+    background: var(--paper);
+    border: var(--line);
+    border-radius: 15px;
+    box-shadow:
+      0 7px 22px #32231126,
+      0 2px 4px #3223110a;
+    transform: translateY(-9px);
+    clip-path: inset(-18px -26px 100% -26px round 15px);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform 168ms ease-in,
+      clip-path 168ms cubic-bezier(0.36, 0, 0.2, 1),
+      opacity 110ms 55ms;
+  }
+  .helper[data-open='true'] {
+    transform: translateY(0);
+    clip-path: inset(-18px -26px -28px -26px round 15px);
+    opacity: 1;
+    pointer-events: auto;
+    transition:
+      transform 235ms cubic-bezier(0.25, 0.06, 0.19, 1.035),
+      clip-path 235ms cubic-bezier(0.25, 0.06, 0.19, 1.035),
+      opacity 110ms 65ms;
+  }
+  .helper .helperPick {
+    position: relative;
+  }
+  .helper .helperTop {
+    padding: 12px;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .helperTop > button {
+    border: var(--line);
+    border-radius: 20px;
+    font-size: 12px;
+    padding: 4px 12px;
+  }
+  .helperTop i {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1px 1px 0;
+    transform: translateY(-2px) rotate(45deg);
+    margin-left: 10px;
+  }
+  .helper .choices {
+    position: absolute;
+    width: min(225px, 85%);
+    right: 12px;
+    top: calc(100% - 6px);
+    border: var(--line);
+    background: var(--paper);
+    border-radius: 11px;
+    box-shadow: 0 4px 16px #2919091c;
+    z-index: 5;
+    padding: 5px;
+    max-height: min(35vh, 240px);
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .helper .choices button {
+    display: block;
+    text-align: left;
+    width: 100%;
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .helper .choices.toolList {
+    top: auto;
+    right: auto;
+    bottom: calc(100% + 18px);
+    left: -6px;
+    width: min(222px, 65vw);
+    overflow-wrap: anywhere;
+  }
+  .helper .messages {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 10px 16px 18px;
+    line-height: 1.72;
+    overflow: auto;
+    scrollbar-width: thin;
+    min-height: 0;
+    flex: 1;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .messages strong {
+    margin: auto;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .messages .question {
+    align-self: flex-end;
+    background: var(--hover);
+    padding: 8px 12px;
+    border-radius: 14px;
+    max-width: 88%;
+  }
+  .helper .compose {
+    margin: 10px;
+    border-radius: 25px;
+    padding: 7px;
+    background: var(--paper);
+    border: var(--line);
+    box-shadow: 0 2px 7px #2919090a;
+  }
+  .inputLine {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .compose textarea {
+    field-sizing: content;
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+    width: 0;
+    max-height: 105px;
+    padding: 0;
+    border: 0;
+    resize: none;
+    outline: none;
+    background: none;
+    font-size: 12px;
+  }
+  .compose .plus,
+  .compose .send {
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    font-size: 19px;
+  }
+  .compose .send {
+    background: currentColor;
+    color: var(--dsw-alias-label-primary, #29251f);
+  }
+  .compose .send svg {
+    color: var(--paper);
+  }
+  .compose .tag {
+    font-size: 12px;
+    color: var(--brand);
+    margin-left: 6px;
+  }
+  @media (max-width: 790px) {
+    .helper {
+      right: 12px;
+      width: min(350px, 100% - 24px);
+      box-shadow: 0 4px 20px #32231129;
+    }
+  }
+  @media (max-width: 550px) {
+    .helper {
+      bottom: 105px;
+    }
+  }
+
+  .helperTop > button {
+    display: flex;
+    align-items: center;
+    max-width: 95%;
+  }
+  .helperTop > button span,
+  .compose .tag {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    max-width: 94%;
+  }
+  .helperTop i {
+    flex: none;
+  }
+  .helper .messages,
+  .helper .choices {
+    overscroll-behavior: contain;
+  }
+  .helper .compose:focus-within {
+    border-color: var(--sub);
+  }
+  .helper [role='alert'] {
+    color: var(--sub);
+  }
+}

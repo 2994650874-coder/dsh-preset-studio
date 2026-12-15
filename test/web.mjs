@@ -1,0 +1,233 @@
+import { hostExe } from '../src/host.js'
+import { createServer } from 'node:http'
+import { spawn } from 'node:child_process'
+import { mkdir, mkdtemp, writeFile, symlink, rm, unlink } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { createRequire } from 'node:module'
+import { once } from 'node:events'
+import assert from 'node:assert/strict'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const home = await mkdtemp(join(tmpdir(), 'studio-web-'))
+const profile = join(home, 'profiles/web'),
+  link = join(profile, 'node_modules/dsh-preset-studio')
+const exe = hostExe()
+const cli = join(dirname(exe), 'resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')
+let child,
+  browser,
+  linked = false
+const assistantRequests = []
+const mock = createServer(async (req, res) => {
+  const chunks = []
+  for await (const c of req) chunks.push(c)
+  const request = JSON.parse(Buffer.concat(chunks))
+  const content = request.messages.at(-1).content
+  if (request.model === 'probe-1')
+    return res
+      .writeHead(401, { 'content-type': 'application/json' })
+      .end(JSON.stringify({ error: { message: 'unavailable' } }))
+  const helper = JSON.stringify(request.messages).includes('只读工具助手')
+  if (helper) assistantRequests.push(request)
+  const list = helper
+    ? null
+    : (typeof content === 'string' ? content : content[0].text) === 'Respond CHECK_OK'
+      ? null
+      : JSON.parse(typeof content === 'string' ? content : content[0].text)
+  const answer = helper
+    ? '助手答复' + assistantRequests.length
+    : !list
+      ? 'CHECK_OK'
+      : JSON.stringify(list.map((t) => ({ name: t.name, group: '样本', summary: '测试说明' })))
+  res.writeHead(200, { 'content-type': 'text/event-stream' })
+  for (const [delta, finish_reason] of [
+    [{ role: 'assistant', content: answer }, null],
+    [{}, 'stop'],
+  ])
+    res.write(
+      'data: ' +
+        JSON.stringify({
+          id: 'probe',
+          model: 'probe',
+          created: 1,
+          object: 'chat.completion.chunk',
+          choices: [{ index: 0, delta, finish_reason }],
+        }) +
+        '\n\n',
+    )
+  res.end('data: [DONE]\n\n')
+})
+await new Promise((ok) => mock.listen(0, '127.0.0.1', ok))
+try {
+  await mkdir(dirname(link), { recursive: true })
+  await symlink(process.cwd(), link, 'junction')
+  linked = true
+  await writeFile(
+    join(profile, 'package.json'),
+    JSON.stringify({
+      name: 'dsh-profile-web',
+      private: true,
+      dependencies: { 'dsh-preset-studio': 'link:' + process.cwd() },
+      dsh: {
+        profile: {
+          bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', 'dsh-preset-studio'],
+        },
+      },
+    }),
+  )
+  await writeFile(
+    join(profile, 'cordis.patch.yml'),
+    JSON.stringify([
+      {
+        id: 'llm-pi-ai',
+        config: {
+          providers: {
+            probe: {
+              api: 'openai-completions',
+              baseURL: 'http://127.0.0.1:' + mock.address().port + '/v1',
+              apiKeyEnv: 'DSH_PROBE_KEY',
+              models: [
+                'DeepSeek-V4.1-Flash',
+                'DeepSeek-V4-Pro',
+                'Very-long-model-name-for-overflow',
+                'Model-A',
+                'Model-B',
+                'Model-C',
+                'Model-D',
+              ].map((name, i) => ({
+                id: i ? 'probe-' + i : 'probe',
+                name,
+                contextWindow: 65536,
+                maxTokens: 4096,
+              })),
+            },
+          },
+        },
+      },
+    ]),
+  )
+  async function launch() {
+    child = spawn(exe, ['--expose-internals', cli, 'web', '--no-open', '--port', '0'], {
+      cwd: home,
+      env: {
+        ...process.env,
+        DSH_PROBE_KEY: 'dummy',
+        ELECTRON_RUN_AS_NODE: '1',
+        DSH_HOME: home,
+      },
+      windowsHide: true,
+    })
+    let url,
+      logs = ''
+    for (const stream of [child.stdout, child.stderr])
+      stream.on('data', (buf) => {
+        logs += buf.toString()
+        url ??= logs.match(/http:\/\/(?:127\.0\.0\.1|localhost):\d+\/\?token=[\w-]+/)?.[0]
+      })
+    for (let i = 0; i < 100 && !url && child.exitCode == null; i++)
+      await new Promise((r) => setTimeout(r, 200))
+    if (!url) throw Error(logs.replace(/token=[\w-]+/g, '').slice(-1000))
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: process.env.STUDIO_BROWSER_EXE || undefined,
+    })
+    const page = await browser.newPage({
+      locale: 'zh-CN',
+      viewport: { width: 1160, height: 820 },
+    })
+    page.setDefaultTimeout(8000)
+    page.on('pageerror', (e) => console.log('UI error', e.message.slice(0, 180)))
+    await page.goto(url)
+    await page.waitForLoadState('networkidle')
+    const api = (action, body) =>
+      page.evaluate(
+        async (data) => {
+          const r = await fetch('/api/preset-studio', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+          })
+          const text = await r.text()
+          if (!r.ok) throw Error(r.status + ' ' + text.slice(0, 240))
+          return JSON.parse(text)
+        },
+        { action, body },
+      )
+    return { page, api }
+  }
+  let { page, api } = await launch()
+  try {
+    const state = await api('state')
+    console.log('standard', state.tools.length, state.plugins.length)
+    assert.ok(state.tools.some((t) => t.name === 'write'))
+    assert.ok(
+      state.tools.some((t) => t.parametersHash),
+      '宿主未提供工具参数',
+    )
+    assert.equal(state.model, null)
+    assert.ok((await api('analyze')).empty)
+    const model = { provider: 'probe', model: 'probe' }
+    await api('analyze', { model })
+    assert.equal((await api('state', { model })).tools.filter((t) => t.note).length, 20)
+    await api('analyze', { model, all: true, scope: 'components' })
+    const analyzed = await api('state', { model })
+    assert.ok(analyzed.components.length > 0 && analyzed.components.every((t) => t.note))
+    assert.equal(analyzed.tools.filter((t) => t.note).length, 20)
+    assert.ok((await api('analyze', { model, all: true, scope: 'components' })).duplicate)
+    console.log('Analysis passed')
+    const r = await api('verify', {
+      test: { source: 'online', ...model },
+      name: '受限预设',
+      deny: ['write'],
+      prompt: 'Test instruction',
+      signature: state.signature,
+    })
+    console.log(r)
+    assert.equal(r.progress.percent, 100)
+    assert.equal((await api('state')).records[0].loaded, true)
+    const next = await api('verify', {
+      id: r.id,
+      test: { source: 'local', provider: 'mock', model: 'mock' },
+      name: '第二版',
+      deny: ['ask_user_question', 'read', 'pwsh'],
+      prompt: '测试新的说明',
+      signature: state.signature,
+    })
+    console.log('edit', next.progress)
+    assert.equal(next.progress.percent, 100)
+    const draft = await api('draft', {
+      id: r.id,
+      name: '未验证',
+      deny: [],
+      signature: state.signature,
+    })
+    const saved = (await api('state')).records[0]
+    assert.equal(saved.active.name, '第二版')
+    assert.equal(saved.draft.name, '未验证')
+    await browser.close()
+    const end = once(child, 'exit')
+    child.kill()
+    await end
+    ;({ page, api } = await launch())
+    assert.equal((await api('state')).model, null)
+    assert.equal((await api('state', { model })).tools.filter((t) => t.note).length, 20)
+    const restored = (await api('state')).records[0]
+    console.log('restart', restored.loaded, restored.issue)
+    assert.equal(restored.loaded, true)
+    await api('remove', { id: r.id })
+    assert.equal((await api('state')).records.length, 0)
+    if (process.env.STUDIO_UI) await (await import('./ui.mjs')).check(page, api, assistantRequests)
+  } catch (e) {
+    throw e
+  }
+} finally {
+  mock.close()
+  mock.closeAllConnections()
+  await browser?.close()
+  if (child && child.exitCode === null) {
+    const end = once(child, 'exit')
+    child.kill()
+    await end
+  }
+  if (linked) await unlink(link)
+  await rm(home, { recursive: true, force: true, maxRetries: 6 })
+}

@@ -1,0 +1,49 @@
+{
+  "name": "dsh-preset-studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "独立创建、验证和管理自定义预设",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./policy": "./src/policy.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "verify": "node test/live.mjs",
+    "build": "node build.mjs",
+    "test:web": "node test/web.mjs",
+    "prepack": "npm run build",
+    "test:ui": "node test/browser.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "prettier": "^3.6.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  },
+  "files": [
+    "src",
+    "client.js",
+    "index.js",
+    "locale",
+    "cordis.patch.yml",
+    "docs",
+    "build.mjs",
+    "test"
+  ]
+}
