@@ -35,6 +35,7 @@ const mock = createServer(async (req, res) => {
     : (typeof content === 'string' ? content : content[0].text) === 'Respond CHECK_OK'
       ? null
       : JSON.parse(typeof content === 'string' ? content : content[0].text)
+  if (list && process.env.STUDIO_UI) await new Promise((resolve) => setTimeout(resolve, 950))
   const answer = helper
     ? '助手答复' + assistantRequests.length
     : !list
@@ -198,7 +199,43 @@ try {
     failed = true
     assert.match((await api('analyze')).serviceError, /HTTP 401/)
     failed = false
-    await api('analyze')
+    if (process.env.STUDIO_UI) {
+      const click = (text) => page.getByText(text, { exact: true }).first().click()
+      if (await page.getByText('继续', { exact: true }).count()) await click('继续')
+      await page.waitForTimeout(650)
+      await page.keyboard.press('Escape')
+      await click('插件')
+      await page.waitForTimeout(500)
+      await click('预设管理器')
+      await page.locator('.ps-root #add').click()
+      const button = page.locator('.ps-root .analyze')
+      failed = true
+      await button.click()
+      await page.locator('.ps-root .badTest').waitFor()
+      await page.waitForTimeout(1250)
+      assert(await page.locator('.ps-root .badTest').isVisible())
+      failed = false
+      await button.click()
+      const hint = page.locator('.ps-root .translation')
+      await hint.getByText('正在翻译中 · 0%', { exact: true }).waitFor()
+      const total = state.tools.length + state.components.length
+      await hint.getByText('正在翻译中 · ' + Math.floor(2000 / total) + '%', { exact: true }).waitFor()
+      const first = await page.locator('.ps-root .card p span').first().elementHandle()
+      assert.equal(await page.locator('.ps-root .card p span').count(), 20)
+      await first.evaluate((n) => {
+        n.mutations = 0
+        new MutationObserver(() => n.mutations++).observe(n, {
+          subtree: true,
+          childList: true,
+          characterData: true,
+        })
+      })
+      await hint.getByText('翻译完成 · 100%').waitFor({ timeout: 20000 })
+      await hint.waitFor({ state: 'hidden' })
+      assert(await first.evaluate((n) => n.isConnected && n.mutations === 0))
+      await click('取消')
+      console.log('Saved batches and stable cards passed')
+    } else await api('analyze')
     const analyzed = await api('state')
     assert.ok(analyzed.components.length && analyzed.components.every((t) => t.note))
     assert.ok(analyzed.tools.every((t) => t.note))

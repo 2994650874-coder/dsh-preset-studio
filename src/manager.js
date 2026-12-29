@@ -14,6 +14,7 @@ export async function createManager(ctx, store, runProbe = probe, readAux = auxi
     requests = new Map()
   let busy = false,
     progress = null,
+    translation = null,
     closed = false
   const current = () => store.get()
   const saveRecord = (record) => {
@@ -112,6 +113,11 @@ export async function createManager(ctx, store, runProbe = probe, readAux = auxi
     if (action === 'samples') return samples(ctx, current().records)
     if (action === 'state') return view()
     if (action === 'models') return models(ctx.get('llm'))
+    if (action === 'analysisProgress') {
+      if (!translation || translation.id !== body.requestId) return null
+      const { total, updates } = translation
+      return { total, done: updates.length, updates: updates.slice(body.offset || 0) }
+    }
     if (action === 'progress') return progress
     if (busy) throw Error('有操作正在进行，请稍后重试')
     busy = true
@@ -171,12 +177,16 @@ export async function createManager(ctx, store, runProbe = probe, readAux = auxi
         const upgraded = upgradeNotes(notes, [...catalog.tools, ...catalog.components], model)
         if (upgraded !== notes) await store.save({ notes: upgraded })
         let saved = upgraded
-        for (const items of [catalog.tools, catalog.components]) {
-          const pending = items.filter((t) => !lookup(saved, t, model).note)
+        const queues = [catalog.tools, catalog.components].map((items) =>
+          items.filter((t) => !lookup(saved, t, model).note),
+        )
+        translation = { id: body.requestId, total: queues[0].length + queues[1].length, updates: [] }
+        for (const pending of queues) {
           for (let i = 0; i < pending.length; i += 20) {
             if (closed) throw Error('插件已停用')
+            const batch = pending.slice(i, i + 20)
             try {
-              saved = await analyze(ctx.get('llm'), model, pending.slice(i, i + 20), saved)
+              saved = await analyze(ctx.get('llm'), model, batch, saved)
             } catch (e) {
               return {
                 serviceError:
@@ -186,6 +196,12 @@ export async function createManager(ctx, store, runProbe = probe, readAux = auxi
               }
             }
             await store.save({ notes: saved, analysisModel: model })
+            for (const item of batch)
+              translation.updates.push({
+                scope: item.scope || 'tools',
+                name: item.name,
+                note: lookup(saved, item, model).note,
+              })
           }
         }
         if (saved === upgraded) {
@@ -302,6 +318,7 @@ export async function createManager(ctx, store, runProbe = probe, readAux = auxi
       } else throw Error('不支持的操作')
       return { ok: true }
     } finally {
+      translation = null
       busy = false
     }
   }

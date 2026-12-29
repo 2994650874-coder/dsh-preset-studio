@@ -81,7 +81,8 @@ export async function check(page, api, assistantRequests, setFailure) {
     await l('.analyze').hover()
     assert.equal(await l('.analyze').textContent(), '分析')
     await l('.analyze').click()
-    await click('知道了')
+    await click('已是最新，无需翻译')
+    await l('.translation').waitFor({ state: 'hidden' })
     const scrollToTools = async () => {
       await l('article').evaluate((a) => {
         a.scrollTop +=

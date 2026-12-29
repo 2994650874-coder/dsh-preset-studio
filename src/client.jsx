@@ -64,9 +64,7 @@ function Panel() {
           title: '需要重新验证',
           message: '工具或标准预设已变化。验证通过后才能启用。',
         })
-      if (result.duplicate && action === 'analyze')
-        notice({ title: '该模型已完成分析', message: '现有说明均可复用。' })
-      else if (result.duplicate)
+      if (result.duplicate && action !== 'analyze')
         notice({
           title: '无需重复验证',
           message: '预设内容、工具环境和测试模型均未变化，已保留上次的成功结果。',
@@ -105,6 +103,19 @@ function Panel() {
   useEffect(() => {
     run('state')
   }, [])
+  function mergeNotes(updates) {
+    set((prev) => {
+      const next = { ...prev }
+      for (const scope of ['tools', 'components']) {
+        const notes = new Map(updates.filter((t) => t.scope === scope).map((t) => [t.name, t.note]))
+        if (notes.size)
+          next[scope] = prev[scope].map((t) =>
+            notes.has(t.name) ? { ...t, note: notes.get(t.name), changed: false } : t,
+          )
+      }
+      return next
+    })
+  }
   async function open(r) {
     const latest = await run('state')
     if (!latest) return
@@ -165,7 +176,7 @@ function Panel() {
       </div>
       {record && (
         <Editor
-          {...{ data, record, error, busy, run, notice }}
+          {...{ data, record, error, busy, run, notice, mergeNotes }}
           close={() => {
             report('')
             edit(null)

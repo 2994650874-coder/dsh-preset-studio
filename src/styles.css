@@ -869,6 +869,50 @@
     margin-top: 2px;
   }
 
+  .translation {
+    overflow: hidden;
+    max-width: 0;
+    opacity: 0;
+    visibility: hidden;
+    margin-left: -12px;
+    transition:
+      max-width 230ms cubic-bezier(0.25, 0.06, 0.19, 1),
+      opacity 140ms,
+      margin-left 230ms,
+      visibility 230ms;
+    font-variant-numeric: tabular-nums;
+  }
+  .translation.visible {
+    max-width: 185px;
+    opacity: 1;
+    visibility: visible;
+    margin-left: 0;
+  }
+  .translation.working span:first-child:before {
+    content: '';
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 6px;
+    vertical-align: -1px;
+    border: 1.5px solid var(--edge);
+    border-top-color: var(--brand);
+    border-radius: 50%;
+    animation: studio-spin 0.85s linear infinite;
+  }
+  @keyframes studio-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .card p span {
+    animation: studio-hint 220ms ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .translation.working span:first-child:before {
+      animation: none;
+    }
+  }
   .auxButton {
     width: 52px;
     height: 33px;

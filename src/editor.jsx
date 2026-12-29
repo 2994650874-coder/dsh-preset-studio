@@ -1,7 +1,8 @@
 import { SamplePicker } from './sample-picker.jsx'
 import { Helper, useAssistant } from './helper.jsx'
 import React, { useRef, useState, useEffect } from 'react'
-import { ModelHint, Search } from './controls.jsx'
+import { AnalysisProgress } from './analysis-progress.jsx'
+import { Search } from './controls.jsx'
 import { api, purpose } from './api.js'
 function motion(d, reverse) {
   const current = d.getAnimations().find((a) => a.id === 'studio' && a.playState === 'running')
@@ -22,7 +23,7 @@ function motion(d, reverse) {
     },
   ).finished
 }
-export function Editor({ data, record, run, notice, error, busy, close }) {
+export function Editor({ data, record, run, notice, error, busy, close, mergeNotes }) {
   const dialog = useRef(),
     area = useRef(),
     closing = useRef(false)
@@ -61,18 +62,11 @@ export function Editor({ data, record, run, notice, error, busy, close }) {
   const changed = [...data.tools, ...data.components].filter((t) => t.changed).map((t) => t.name)
   const missing = form.deny.filter((n) => !data.tools.some((t) => t.name === n))
   const removed = record?.baseline?.filter((n) => !data.tools.some((t) => t.name === n)) || []
-  const [analysisStatus, updateStatus] = useState(null)
-  async function analyze() {
-    updateStatus({ reading: true })
-    say('正在核对工具和标准预设组件的已有说明…')
-    const result = await run('analyze')
-    const failed = result?.unconfigured || result?.serviceError
-    updateStatus(failed ? result : null)
-    say(result && !failed && !result.duplicate ? '已更新工具和标准预设组件说明。' : '')
-  }
+  // Keep each card in its original group until the editor is reopened.
+  const [initialGroups] = useState(() => new Map(data.tools.map((t) => [t.name, t.note?.group])))
   const groups = new Map()
   for (const t of data.tools) {
-    const k = purpose(t.name) === '其他' ? t.note?.group || '其他' : purpose(t.name)
+    const k = purpose(t.name) === '其他' ? initialGroups.get(t.name) || '其他' : purpose(t.name)
     if (
       ![t.name, t.description, k, t.note?.summary]
         .join(' ')
@@ -117,7 +111,9 @@ export function Editor({ data, record, run, notice, error, busy, close }) {
                 />
               )}
             </div>
-            <p title={t.note?.summary}>{t.note?.summary}</p>
+            <p title={t.note?.summary}>
+              {t.note?.summary && <span key={t.note.summary}>{t.note.summary}</span>}
+            </p>
           </div>
         )
       })}
@@ -193,10 +189,7 @@ export function Editor({ data, record, run, notice, error, busy, close }) {
           <h2>工具 · 已关闭 {form.deny.length} 个</h2>
           <div className="right">
             <Search query={query} change={search} />
-            <ModelHint status={analysisStatus} />
-            <button className="auxButton analyze" disabled={busy} onClick={analyze}>
-              分析
-            </button>
+            <AnalysisProgress {...{ busy, run, mergeNotes }} />
           </div>
         </div>
         {changed.length > 0 && <p>工具或组件定义已更新 · {changed.join('、')}。点击「分析」更新说明。</p>}
