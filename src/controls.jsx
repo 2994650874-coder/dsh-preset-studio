@@ -75,133 +75,35 @@ export function Search({ query, change }) {
     </div>
   )
 }
-export function Analyze({ model, models, busy, select, analyze }) {
-  const [pos, setPos] = useState(null),
-    box = useRef(),
-    list = useRef(),
-    shell = useRef()
-  function close() {
-    const menu = list.current
-    if (!menu || matchMedia('(prefers-reduced-motion:reduce)').matches) return setPos(null)
-    if (menu.dataset.closing) return
-    menu.dataset.closing = '1'
-    menu
-      .animate(
-        [
-          { opacity: 1, transform: 'translateY(0)' },
-          { opacity: 0, transform: 'translateY(var(--dy))' },
-        ],
-        { duration: 125, easing: 'ease-in', fill: 'forwards' },
-      )
-      .finished.then(() => setPos(null))
-      .catch(() => setPos(null))
-  }
-  const h = useHover(false, close)
-  useEffect(() => {
-    if (!pos) return
-    window.addEventListener('resize', close)
-    const article = shell.current.closest('article')
-    article.addEventListener('scroll', close)
-    return () => {
-      window.removeEventListener('resize', close)
-      article.removeEventListener('scroll', close)
-    }
-  }, [pos])
-  function show() {
-    if (pos) return close()
-    const r = box.current.parentElement.getBoundingClientRect(),
-      bounds = box.current.closest('dialog').getBoundingClientRect(),
-      above = r.top - bounds.top,
-      below = bounds.bottom - r.bottom,
-      up = below < Math.min(320, models.length * 52 + 12) + 14 && above > below
-    setPos({
-      right: document.documentElement.clientWidth - r.right,
-      up,
-      edge: up ? innerHeight - r.top : r.bottom,
-      max: Math.min(320, (up ? above : below) - 14),
-    })
-  }
-  const keys = (e) => {
-    if (!pos) return
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      close()
-      box.current.focus()
-    }
-    if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
-      e.preventDefault()
-      const rows = [...list.current.querySelectorAll('button')]
-      if (rows.length)
-        rows[
-          (rows.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) %
-            rows.length
-        ].focus()
-    }
-  }
+export function ModelHint({ status }) {
+  if (!status) return null
+  const { serviceError, unconfigured, readError, reading, prompt } = status
+  const failed = serviceError || unconfigured
+  const first =
+    serviceError && !readError
+      ? '辅助模型服务声明错误。'
+      : prompt
+        ? '请先点击「就绪」读取辅助模型设置。'
+        : '读取 DSH 辅助模型设置。'
+  const second = unconfigured
+    ? '读取失败，请在设置页面配置模型。'
+    : serviceError
+      ? '错误信息：' + serviceError
+      : reading || prompt
+        ? ''
+        : '读取成功，可执行预设验证。'
   return (
-    <div ref={shell} onKeyDown={keys}>
-      <div {...h.bind} className={'pill analyze ' + (h.open ? 'expanded' : '')}>
-        <div
-          className="model"
-          role="button"
-          tabIndex={h.open ? 0 : -1}
-          ref={box}
-          aria-label="选择分析模型"
-          title={model?.label || '选择模型'}
-          aria-expanded={!!pos}
-          onKeyDown={(e) => {
-            if (['Enter', ' '].includes(e.key)) {
-              e.preventDefault()
-              show()
-            }
-          }}
-          onClick={show}
-        >
-          <span>{model?.model || '选择模型'}</span>
-        </div>
-        <button
-          aria-disabled={!model || busy}
-          onClick={() => {
-            if (!h.open) return h.set(true)
-            if (!model || busy) return
-            close()
-            analyze()
-          }}
-        >
-          分析
-        </button>
-        {pos && (
-          <div
-            style={{
-              position: 'fixed',
-              zIndex: 10,
-              width: 159,
-              right: pos.right,
-              [pos.up ? 'bottom' : 'top']: pos.edge - 1,
-              [pos.up ? 'paddingBottom' : 'paddingTop']: 7,
-            }}
-          >
-            <div
-              className="choices"
-              ref={list}
-              role="listbox"
-              style={{ position: 'static', maxHeight: pos.max, '--dy': pos.up ? '7px' : '-7px' }}
-            >
-              <ModelOptions
-                {...{ models, busy, model }}
-                select={(m) => {
-                  close()
-                  select(m)
-                }}
-              />
-            </div>
-          </div>
-        )}
-      </div>
+    <div
+      className={'testHint' + (failed ? ' badTest' : '')}
+      role="status"
+      title={[first, second].join(' ')}
+      key={first + second}
+    >
+      <span>{first}</span>
+      <span>{second}</span>
     </div>
   )
 }
-
 export function ModelOptions({ models, busy, model, select }) {
   return (
     <>

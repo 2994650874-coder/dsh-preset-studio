@@ -35,9 +35,6 @@ __export(client_exports, {
 });
 module.exports = __toCommonJS(client_exports);
 
-// src/test-picker.jsx
-var import_react2 = __toESM(require("react"), 1);
-
 // src/controls.jsx
 var import_react = __toESM(require("react"), 1);
 function useHover(keep, close) {
@@ -106,119 +103,23 @@ function Search({ query, change }) {
     }
   ));
 }
-function Analyze({ model, models, busy, select, analyze }) {
-  const [pos, setPos] = (0, import_react.useState)(null), box = (0, import_react.useRef)(), list = (0, import_react.useRef)(), shell = (0, import_react.useRef)();
-  function close() {
-    const menu = list.current;
-    if (!menu || matchMedia("(prefers-reduced-motion:reduce)").matches) return setPos(null);
-    if (menu.dataset.closing) return;
-    menu.dataset.closing = "1";
-    menu.animate(
-      [
-        { opacity: 1, transform: "translateY(0)" },
-        { opacity: 0, transform: "translateY(var(--dy))" }
-      ],
-      { duration: 125, easing: "ease-in", fill: "forwards" }
-    ).finished.then(() => setPos(null)).catch(() => setPos(null));
-  }
-  const h = useHover(false, close);
-  (0, import_react.useEffect)(() => {
-    if (!pos) return;
-    window.addEventListener("resize", close);
-    const article = shell.current.closest("article");
-    article.addEventListener("scroll", close);
-    return () => {
-      window.removeEventListener("resize", close);
-      article.removeEventListener("scroll", close);
-    };
-  }, [pos]);
-  function show() {
-    if (pos) return close();
-    const r = box.current.parentElement.getBoundingClientRect(), bounds = box.current.closest("dialog").getBoundingClientRect(), above = r.top - bounds.top, below = bounds.bottom - r.bottom, up = below < Math.min(320, models.length * 52 + 12) + 14 && above > below;
-    setPos({
-      right: document.documentElement.clientWidth - r.right,
-      up,
-      edge: up ? innerHeight - r.top : r.bottom,
-      max: Math.min(320, (up ? above : below) - 14)
-    });
-  }
-  const keys = (e) => {
-    if (!pos) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      close();
-      box.current.focus();
-    }
-    if (["ArrowDown", "ArrowUp"].includes(e.key)) {
-      e.preventDefault();
-      const rows = [...list.current.querySelectorAll("button")];
-      if (rows.length)
-        rows[(rows.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length].focus();
-    }
-  };
-  return /* @__PURE__ */ import_react.default.createElement("div", { ref: shell, onKeyDown: keys }, /* @__PURE__ */ import_react.default.createElement("div", { ...h.bind, className: "pill analyze " + (h.open ? "expanded" : "") }, /* @__PURE__ */ import_react.default.createElement(
+function ModelHint({ status: status2 }) {
+  if (!status2) return null;
+  const { serviceError, unconfigured, readError, reading, prompt } = status2;
+  const failed = serviceError || unconfigured;
+  const first = serviceError && !readError ? "\u8F85\u52A9\u6A21\u578B\u670D\u52A1\u58F0\u660E\u9519\u8BEF\u3002" : prompt ? "\u8BF7\u5148\u70B9\u51FB\u300C\u5C31\u7EEA\u300D\u8BFB\u53D6\u8F85\u52A9\u6A21\u578B\u8BBE\u7F6E\u3002" : "\u8BFB\u53D6 DSH \u8F85\u52A9\u6A21\u578B\u8BBE\u7F6E\u3002";
+  const second = unconfigured ? "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u5728\u8BBE\u7F6E\u9875\u9762\u914D\u7F6E\u6A21\u578B\u3002" : serviceError ? "\u9519\u8BEF\u4FE1\u606F\uFF1A" + serviceError : reading || prompt ? "" : "\u8BFB\u53D6\u6210\u529F\uFF0C\u53EF\u6267\u884C\u9884\u8BBE\u9A8C\u8BC1\u3002";
+  return /* @__PURE__ */ import_react.default.createElement(
     "div",
     {
-      className: "model",
-      role: "button",
-      tabIndex: h.open ? 0 : -1,
-      ref: box,
-      "aria-label": "\u9009\u62E9\u5206\u6790\u6A21\u578B",
-      title: model?.label || "\u9009\u62E9\u6A21\u578B",
-      "aria-expanded": !!pos,
-      onKeyDown: (e) => {
-        if (["Enter", " "].includes(e.key)) {
-          e.preventDefault();
-          show();
-        }
-      },
-      onClick: show
+      className: "testHint" + (failed ? " badTest" : ""),
+      role: "status",
+      title: [first, second].join(" "),
+      key: first + second
     },
-    /* @__PURE__ */ import_react.default.createElement("span", null, model?.model || "\u9009\u62E9\u6A21\u578B")
-  ), /* @__PURE__ */ import_react.default.createElement(
-    "button",
-    {
-      "aria-disabled": !model || busy,
-      onClick: () => {
-        if (!h.open) return h.set(true);
-        if (!model || busy) return;
-        close();
-        analyze();
-      }
-    },
-    "\u5206\u6790"
-  ), pos && /* @__PURE__ */ import_react.default.createElement(
-    "div",
-    {
-      style: {
-        position: "fixed",
-        zIndex: 10,
-        width: 159,
-        right: pos.right,
-        [pos.up ? "bottom" : "top"]: pos.edge - 1,
-        [pos.up ? "paddingBottom" : "paddingTop"]: 7
-      }
-    },
-    /* @__PURE__ */ import_react.default.createElement(
-      "div",
-      {
-        className: "choices",
-        ref: list,
-        role: "listbox",
-        style: { position: "static", maxHeight: pos.max, "--dy": pos.up ? "7px" : "-7px" }
-      },
-      /* @__PURE__ */ import_react.default.createElement(
-        ModelOptions,
-        {
-          ...{ models, busy, model },
-          select: (m) => {
-            close();
-            select(m);
-          }
-        }
-      )
-    )
-  )));
+    /* @__PURE__ */ import_react.default.createElement("span", null, first),
+    /* @__PURE__ */ import_react.default.createElement("span", null, second)
+  );
 }
 function ModelOptions({ models, busy, model, select }) {
   return /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, !models.length && /* @__PURE__ */ import_react.default.createElement("small", null, "\u6682\u65E0\u53EF\u7528\u6A21\u578B"), models.map((m) => /* @__PURE__ */ import_react.default.createElement(
@@ -237,6 +138,12 @@ function ModelOptions({ models, busy, model, select }) {
     /* @__PURE__ */ import_react.default.createElement("span", null, m.modelName || m.model)
   )));
 }
+
+// src/client.jsx
+var import_react6 = __toESM(require("react"), 1);
+
+// src/styles.css
+var styles_default = ".ps-root {\n  --paper: var(--dsw-alias-bg-layer-1, #f5f0e8);\n  --edge: var(--dsw-alias-border-l2, #ded7cd);\n  --line: 1px solid var(--edge);\n  --brand: var(--dsw-alias-brand-primary, #a66238);\n  --hover: var(--dsw-alias-bg-layer-2, #ebe3d9);\n  --sub: var(--dsw-alias-label-secondary, #756755);\n  font-size: 13px;\n  line-height: 1.55;\n  color: var(--dsw-alias-label-primary);\n}\n@scope (.ps-root) {\n  * {\n    box-sizing: border-box;\n  }\n  button,\n  input,\n  textarea,\n  select {\n    font: inherit;\n    color: inherit;\n    border: 0;\n    background: none;\n    outline-offset: 2px;\n    min-width: 0;\n  }\n  button,\n  select {\n    cursor: pointer;\n  }\n  button {\n    padding: 5px 10px;\n    border-radius: 6px;\n  }\n  button:hover {\n    background: var(--hover);\n  }\n  button:focus-visible,\n  select:focus-visible {\n    outline: 2px solid var(--brand);\n  }\n  dialog.editor {\n    position: fixed;\n    --gap: clamp(8px, 1.35vw, 20px);\n    --chrome: var(--dsh-frame-chrome-top, 0px);\n    inset: calc(var(--chrome) + var(--gap)) var(--gap) var(--gap);\n    border-radius: 12px;\n    background: var(--paper);\n    box-shadow: 0 8px 28px #37241126;\n    display: flex;\n    flex-direction: column;\n    overflow: hidden;\n  }\n  header,\n  footer,\n  .row,\n  .right,\n  .head {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 10px;\n  }\n  header,\n  footer {\n    padding: 12px 22px;\n    border-bottom: var(--line);\n  }\n  header b {\n    font-size: 16px;\n  }\n  footer {\n    border-bottom: none;\n    border-top: var(--line);\n  }\n  footer small {\n    color: var(--sub);\n    font-size: 12px;\n  }\n  #save {\n    background: var(--brand);\n    color: white;\n    padding: 6px 14px;\n  }\n  article {\n    overflow: auto;\n    padding: 0 24px 14px;\n    flex: 1;\n    scrollbar-width: thin;\n    scrollbar-color: #d7cec1 transparent;\n  }\n  #name,\n  textarea {\n    border: var(--line);\n    border-radius: 6px;\n    padding: 6px 10px;\n    width: min(50%, 300px);\n  }\n  textarea {\n    display: block;\n    width: 100%;\n    resize: vertical;\n    margin: 8px 0;\n  }\n  .row {\n    padding-top: 16px;\n  }\n  h2,\n  h3 {\n    margin: 0;\n    font-size: 15px;\n  }\n  h3 {\n    font-size: 14px;\n    margin-bottom: 16px;\n  }\n  .head {\n    border-top: var(--line);\n    padding: 15px 0;\n    flex-wrap: wrap;\n  }\n  .fold {\n    font-weight: 600;\n    padding: 5px 7px;\n    margin-left: -7px;\n    text-align: left;\n  }\n  .identity {\n    border: var(--line);\n    border-radius: 10px;\n    padding: 0 16px;\n    margin-top: 16px;\n  }\n  .identity .row {\n    padding: 13px 0;\n    font-weight: 600;\n    border-bottom: var(--line);\n  }\n  .identity #name {\n    font-weight: 400;\n  }\n  .identity + .head {\n    border: 0;\n    padding-top: 22px;\n  }\n  .role {\n    width: 100%;\n    display: flex;\n    align-items: center;\n    gap: 14px;\n    min-height: 51px;\n    padding: 8px 0;\n    text-align: left;\n  }\n  .role:hover {\n    background: transparent;\n  }\n  .role b,\n  .role em {\n    flex: none;\n  }\n  .role span {\n    font-size: 12px;\n    color: var(--sub);\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    flex: 1;\n  }\n  .role em {\n    display: flex;\n    align-items: center;\n    gap: 6px;\n    color: var(--brand);\n    font-style: normal;\n    padding: 5px 8px;\n    border-radius: 6px;\n    margin-right: -6px;\n  }\n  .role:hover em {\n    background: var(--hover);\n  }\n  #hint {\n    display: block;\n    font-size: 12px;\n    color: var(--sub);\n    font-weight: 400;\n    margin-top: 3px;\n  }\n  @media (max-width: 470px) {\n    .identity .row {\n      align-items: stretch;\n      flex-direction: column;\n      gap: 7px;\n    }\n    .identity #name {\n      width: 100%;\n    }\n  }\n  .rolePanel {\n    display: grid;\n    grid-template-rows: 0fr;\n    opacity: 0;\n    transition:\n      grid-template-rows 168ms cubic-bezier(0.36, 0, 0.2, 1),\n      opacity 80ms ease;\n  }\n  .rolePanel > div {\n    min-height: 0;\n    overflow: hidden;\n    padding: 0 1px;\n  }\n  .rolePanel[aria-hidden='false'] {\n    grid-template-rows: 1fr;\n    opacity: 1;\n    transition:\n      grid-template-rows 235ms cubic-bezier(0.25, 0.06, 0.19, 1.035),\n      opacity 114ms ease 68ms;\n  }\n  .identity textarea {\n    margin: 0 0 16px;\n    line-height: 1.65;\n  }\n  .identity textarea:focus {\n    outline: none;\n    border-color: var(--brand);\n  }\n  .right {\n    margin-left: auto;\n    gap: 12px;\n    max-width: 100%;\n    flex-wrap: wrap;\n    justify-content: flex-end;\n  }\n  .pill {\n    border-radius: 24px !important;\n    height: 33px;\n    display: flex;\n    align-items: center;\n    border: 1px solid var(--edge);\n    border-radius: 24px;\n    overflow: hidden;\n    transition: width 168ms cubic-bezier(0.36, 0, 0.2, 1);\n    background: transparent;\n  }\n  .pill.expanded {\n    transition: width 235ms cubic-bezier(0.25, 0.06, 0.19, 1.035);\n  }\n  .pill > button {\n    height: 100%;\n    border-radius: 22px;\n    flex: none;\n    display: grid;\n    place-items: center;\n  }\n  .pill > button:hover,\n  .pill > button:active {\n    background: transparent;\n  }\n  .pill button:focus-visible {\n    outline: 1px solid currentColor;\n  }\n  .search {\n    width: 33px;\n  }\n  .search button {\n    width: 31px;\n    padding: 0;\n  }\n  .search.expanded {\n    width: 185px;\n  }\n  .search input {\n    flex: 1;\n    width: 0;\n    outline: none;\n    padding: 0;\n    opacity: 0;\n    transition: opacity 0.12s;\n  }\n  .search.expanded input {\n    opacity: 1;\n    padding-right: 9px;\n    transition: opacity 110ms ease 62ms;\n  }\n  .choices {\n    scrollbar-width: thin;\n    position: fixed;\n    z-index: 10;\n    width: 159px;\n    max-width: calc(100vw - 28px);\n    padding: 5px;\n    border: 1px solid var(--edge);\n    border-radius: 11px;\n    background: var(--paper);\n    box-shadow:\n      0 6px 18px #3827121c,\n      0 1px 3px #3827120c;\n    overflow: auto;\n  }\n  .choices button {\n    display: block;\n    position: relative;\n    width: 100%;\n    text-align: left;\n    padding: 7px 6px;\n    border-radius: 7px;\n    line-height: 19px;\n  }\n  .choices button + button:before {\n    content: '';\n    position: absolute;\n    inset: 0 6px auto;\n    border-top: var(--line);\n  }\n  .choices button span {\n    display: block;\n    overflow: hidden;\n    white-space: nowrap;\n    text-overflow: ellipsis;\n  }\n  .choices button span:first-child {\n    font-size: 12px;\n    color: var(--sub);\n    padding-right: 15px;\n  }\n  .choices button:focus-visible {\n    outline: none;\n    background: var(--hover);\n  }\n  .choices button[aria-selected='true']:after {\n    position: absolute;\n    top: 7px;\n    right: 6px;\n    content: '\u2713';\n    color: var(--brand);\n  }\n  .pill button:focus-visible {\n    outline-offset: -3px;\n  }\n  section {\n    padding: 10px 0;\n  }\n  section:last-child {\n    padding-bottom: 22px;\n  }\n  section:first-child {\n    padding-top: 2px;\n    border: none;\n  }\n  .grid {\n    display: grid;\n    grid-template-columns: repeat(auto-fill, minmax(min(100%, 238px), 1fr));\n    gap: 12px;\n  }\n  .card {\n    border: var(--line);\n    border-radius: 10px;\n    padding: 13px 15px;\n    min-height: 104px;\n  }\n  .card b {\n    font-size: 14px;\n    font-family: 'Segoe UI', sans-serif;\n    font-weight: 600;\n  }\n  .card p {\n    font-size: 12px;\n    color: var(--sub);\n    margin: 12px 0 0;\n  }\n  .toggle {\n    padding: 2px;\n    flex-shrink: 0;\n    width: 34px;\n    height: 19px;\n    flex: none;\n    background: var(--edge);\n    border-radius: 20px;\n  }\n  .toggle[aria-checked='true'] {\n    background: var(--brand);\n  }\n  .toggle:before {\n    content: '';\n    display: block;\n    background: white;\n    width: 15px;\n    height: 15px;\n    border-radius: 50%;\n    transition: transform 0.16s;\n  }\n  .toggle[aria-checked='true']:before {\n    transform: translateX(15px);\n  }\n  .toggle:hover {\n    filter: brightness(0.95);\n  }\n  .toggle[aria-checked='false']:hover {\n    background: #c8bbae;\n  }\n  [hidden] {\n    display: none !important;\n  }\n  @media (max-width: 600px) {\n    article {\n      padding: 0 14px;\n    }\n    header,\n    footer {\n      padding: 10px 14px;\n    }\n    footer small {\n      max-width: 35%;\n    }\n    .right {\n      gap: 6px;\n    }\n    .grid {\n      grid-template-columns: 1fr;\n    }\n  }\n  @media (prefers-reduced-motion: reduce) {\n    * {\n      transition: none !important;\n    }\n  }\n\n  dialog {\n    width: min(390px, 92vw);\n    border: var(--line);\n    color: inherit;\n    background: var(--paper);\n    border-radius: 12px;\n    padding: 21px;\n    box-shadow: 0 14px 44px #30251b26;\n  }\n  dialog::backdrop {\n    background: #231b142b;\n  }\n  #remove p {\n    line-height: 1.8;\n    margin: 12px 0 18px;\n  }\n  #remove button {\n    float: right;\n    background: var(--brand);\n    color: white;\n    padding: 6px 15px;\n  }\n  #remove button:hover {\n    background: #91542f;\n  }\n\n  body {\n    background: var(--paper);\n  }\n  #tiles {\n    display: grid;\n    gap: 14px;\n  }\n  #tiles > div,\n  #add {\n    height: 198px;\n    position: relative;\n    border: var(--line);\n    border-radius: 10px;\n    display: flex;\n    flex-direction: column;\n    min-width: 0;\n  }\n  #add {\n    border-style: dashed;\n    border-color: var(--edge);\n    align-items: center;\n    justify-content: center;\n    gap: 9px;\n    font-size: 14px;\n    color: var(--sub);\n  }\n  #add svg {\n    width: 24px;\n    height: 24px;\n  }\n  .openTile {\n    flex: 1;\n    display: block;\n    text-align: left;\n    padding: 16px 44px 16px 16px;\n    overflow: hidden;\n    display: flex;\n    align-items: flex-start;\n  }\n  .openTile b {\n    white-space: nowrap;\n    text-overflow: ellipsis;\n    overflow: hidden;\n    font-size: 15px;\n  }\n  .more {\n    position: absolute;\n    top: 10px;\n    right: 10px;\n    font-size: 17px;\n    line-height: 20px;\n  }\n  .actions {\n    position: absolute;\n    top: 45px;\n    right: 12px;\n    width: 160px;\n    padding: 4px;\n    border: var(--line);\n    background: var(--paper);\n    border-radius: 8px;\n    box-shadow: 0 4px 14px #30251b21;\n    z-index: 1;\n  }\n  .actions button {\n    display: block;\n    width: 100%;\n    text-align: left;\n  }\n  .actions button:last-child {\n    color: #b9472a;\n  }\n  .verify {\n    margin: 0 16px;\n    border-top: var(--line);\n    border-radius: 0;\n    padding: 14px 0;\n    display: flex;\n    gap: 12px;\n    align-items: center;\n    font-size: 12px;\n  }\n  .verify i {\n    background: var(--edge);\n    height: 5px;\n    flex: 1;\n    border-radius: 4px;\n    overflow: hidden;\n  }\n  .verify u {\n    display: block;\n    height: 100%;\n    width: 0;\n    background: var(--brand);\n    transition: width 0.16s;\n  }\n  .verify:disabled {\n    cursor: default;\n    color: inherit;\n  }\n\n  #shade {\n    position: fixed;\n    inset: 0;\n    background: #20160b32;\n  }\n  #remove button:first-child:not(:only-child) {\n    background: none;\n    color: inherit;\n    float: none;\n  }\n  #remove form {\n    display: flex;\n    gap: 8px;\n    justify-content: flex-end;\n  }\n  #remove p {\n    overflow-wrap: anywhere;\n  }\n\n  #tiles .preset {\n    --ink: #98603c;\n  }\n  #tiles .preset[data-kind='ok'] {\n    --ink: #358047;\n  }\n  #tiles .preset[data-kind='warn'] {\n    --ink: #99660e;\n  }\n  #tiles .preset[data-kind='fail'] {\n    --ink: #bb4331;\n  }\n  #tiles .openTile {\n    display: block;\n    padding: 0 16px;\n    border-radius: 10px 10px 0 0;\n    text-align: left;\n    flex: 1;\n  }\n  .openTile b {\n    display: block;\n    padding: 15px 30px 12px 0;\n    border-bottom: var(--line);\n  }\n  .openTile .info {\n    display: grid;\n    gap: 5px;\n    font-size: 12px;\n    color: var(--sub);\n    padding-top: 11px;\n  }\n  .openTile .msg {\n    display: block;\n    color: var(--ink);\n    font-size: 12px;\n    line-height: 18px;\n    margin-top: 7px;\n    min-height: 36px;\n  }\n  #tiles .verify {\n    position: relative;\n    margin: 0;\n    border: 0;\n    border-radius: 0 0 10px 10px;\n    padding: 14px 16px;\n    gap: 14px;\n    line-height: 20px;\n  }\n  .verify:before {\n    content: '';\n    position: absolute;\n    top: 0;\n    left: 16px;\n    right: 16px;\n    border-top: var(--line);\n  }\n  .verify i {\n    position: relative;\n    overflow: visible;\n  }\n  .verify u {\n    background: var(--ink);\n    border-radius: 4px;\n  }\n  .verify > span {\n    color: var(--ink);\n  }\n  .preset[data-kind='idle'] .verify > span {\n    color: inherit;\n  }\n  .pin {\n    position: absolute;\n    top: 50%;\n    width: 20px;\n    height: 27px;\n    transform: translate(-50%, -80%);\n    opacity: 0;\n    transition: opacity 0.14s;\n    display: grid;\n    place-items: center;\n    color: #a19688;\n  }\n  .pin:before {\n    content: '';\n    width: 10px;\n    height: 10px;\n    background: currentColor;\n    border-radius: 50% 50% 50% 2px;\n    transform: rotate(-45deg);\n    box-shadow: 0 0 0 1.5px var(--paper);\n  }\n  .pin:after {\n    content: '';\n    position: absolute;\n    background: var(--paper);\n    border-radius: 50%;\n    width: 4px;\n    height: 4px;\n  }\n  .pin.reached {\n    color: var(--ink);\n  }\n  .verify:hover .pin,\n  .verify:focus-visible .pin,\n  .pin.stop {\n    opacity: 1;\n  }\n  .pin em {\n    display: none;\n    position: absolute;\n    bottom: 27px;\n    width: max-content;\n    left: 50%;\n    transform: translateX(-50%);\n    font:\n      12px/1.5 'Microsoft YaHei UI',\n      sans-serif;\n    white-space: nowrap;\n    background: #382f28;\n    color: #fff;\n    padding: 4px 9px;\n    border-radius: 6px;\n    pointer-events: none;\n  }\n  .pin:hover em {\n    display: block;\n  }\n  .pin:first-of-type em {\n    left: -12px;\n    transform: none;\n  }\n  .pin[data-end] em {\n    left: auto;\n    right: -12px;\n    transform: none;\n  }\n\n  #tiles .actions button:disabled {\n    opacity: 0.55;\n    cursor: default;\n  }\n\n  .verify i {\n    flex: 1;\n    min-width: 0;\n  }\n  .verify > span {\n    width: 30px;\n    flex: none;\n    white-space: nowrap;\n    font-variant-numeric: tabular-nums;\n  }\n\n  .preset .verify > span {\n    display: block;\n    text-align: center;\n  }\n  .preset button.openTile {\n    display: flex !important;\n    flex-direction: column;\n    align-items: stretch;\n  }\n  .preset .openTile b {\n    flex: none;\n    text-align: left;\n  }\n  .slide {\n    position: relative;\n    flex: 1;\n    overflow: hidden;\n    text-align: left;\n  }\n  .preset .slide .info,\n  .preset .slide .msg {\n    position: absolute;\n    inset: 0;\n    margin: 0;\n    padding: 0;\n    display: flex;\n    flex-direction: column;\n    justify-content: center;\n    gap: 7px;\n    transition: transform 270ms cubic-bezier(0.25, 0.06, 0.19, 1);\n    font-size: 12px;\n    line-height: 18px;\n  }\n  .slide .msg {\n    transform: translateY(100%);\n  }\n  .slide .msg span:last-child {\n    color: var(--sub);\n  }\n  .preset.notice .slide .info {\n    transform: translateY(-100%);\n  }\n  .preset.notice .slide .msg {\n    transform: translateY(0);\n  }\n  .preset .verify .pin {\n    visibility: hidden;\n    opacity: 0;\n    pointer-events: none;\n  }\n  .preset[data-kind='fail'] .verify .pin.reached,\n  .preset[data-kind='warn'] .verify .pin.stop {\n    visibility: visible;\n    opacity: 1;\n    pointer-events: auto;\n  }\n  .preset[data-kind='fail'] .pin.reached:not(.stop) {\n    color: #7b7166;\n  }\n  .preset[data-kind='warn'] .verify u {\n    background: #358047;\n  }\n  .preset[data-kind='warn'] .pin.stop {\n    color: #c28613;\n  }\n\n  .preset[data-kind='off'] {\n    background: color-mix(in srgb, var(--paper), gray 14%);\n    color: var(--sub);\n    --line: 1px solid var(--edge);\n    --hover: var(--dsw-alias-bg-layer-2, #dedbd6);\n  }\n  .preset[data-kind='off'] .openTile .info {\n    color: var(--sub);\n  }\n  .preset[data-kind='off'] .verify {\n    background: transparent;\n    cursor: default;\n  }\n  .preset[data-kind='off'] .actions {\n    color: inherit;\n  }\n  .editor header {\n    min-height: 54px;\n  }\n  .preset[data-kind='off'] .verify u {\n    background: #aaa7a1;\n  }\n  .preset[data-kind='off'] .verify > span {\n    color: var(--sub);\n  }\n\n  #tiles {\n    margin-top: 16px;\n    min-height: 622px;\n    align-content: start;\n    grid-template-columns: repeat(3, minmax(0, 1fr));\n  }\n  .studioBoard {\n    container-type: inline-size;\n    border: var(--line);\n    border-radius: 11px;\n    padding: 0 16px 16px;\n    position: relative;\n  }\n  .testBar {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    height: 65px;\n    border-bottom: var(--line);\n    position: relative;\n    z-index: 8;\n  }\n  .testBar > b {\n    font-size: 15px;\n    white-space: nowrap;\n  }\n  .testArea {\n    display: flex;\n    align-items: center;\n    gap: 12px;\n    min-width: 0;\n  }\n  .testHint {\n    font-size: 11px;\n    color: var(--sub);\n    line-height: 16px;\n    text-align: right;\n    min-width: 0;\n    transition:\n      opacity 120ms,\n      transform 160ms;\n  }\n  .testHint span {\n    display: block;\n    white-space: nowrap;\n    text-overflow: ellipsis;\n    overflow: hidden;\n  }\n  .testHint span + span {\n    margin-top: 2px;\n  }\n\n  .auxButton {\n    width: 52px;\n    height: 33px;\n    flex: none;\n    padding: 0;\n    border: var(--line);\n    border-radius: 22px;\n    transition: background-color 120ms;\n  }\n  .auxButton:hover:not(:disabled) {\n    background: color-mix(in srgb, currentColor 5%, transparent);\n  }\n  .testHint.badTest {\n    color: var(--danger, #ba3925);\n  }\n  @media (prefers-reduced-motion: no-preference) {\n    .testHint {\n      animation: studio-hint 180ms cubic-bezier(0.25, 0.06, 0.19, 1);\n    }\n  }\n  @keyframes studio-hint {\n    from {\n      opacity: 0;\n      transform: translateY(3px);\n    }\n  }\n  @container (max-width:736px) {\n    #tiles {\n      grid-template-columns: repeat(2, minmax(0, 1fr));\n    }\n  }\n  @container (max-width:516px) {\n    #tiles {\n      grid-template-columns: minmax(0, 1fr);\n    }\n  }\n  dialog {\n    color: inherit;\n    font: inherit;\n  }\n  dialog.editor {\n    width: calc(100vw - 2 * var(--gap));\n    height: calc(100dvh - var(--chrome) - 2 * var(--gap));\n    max-width: none;\n    max-height: none;\n    padding: 0;\n    border: none;\n    margin: 0;\n  }\n  .editor .toggle {\n    border-radius: 11px !important;\n  }\n  .editor .toggle:before {\n    border-radius: 50% !important;\n  }\n  dialog.editor:not([open]) {\n    display: none;\n  }\n  .editor article {\n    min-height: 0;\n    overscroll-behavior: contain;\n  }\n  .preset[data-kind='off'] {\n    color: var(--sub);\n  }\n  #tiles .preset[data-kind='warn'].review .verify u {\n    background: var(--ink);\n  }\n  button:disabled {\n    cursor: default;\n  }\n  #tiles .verify > span {\n    text-align: center;\n  }\n  .card .row {\n    padding: 0;\n    align-items: flex-start;\n  }\n  .card .row button:first-child {\n    text-align: left;\n    padding: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n  }\n  .card p {\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n    overflow: hidden;\n    overflow-wrap: anywhere;\n  }\n  #remove p {\n    white-space: pre-wrap;\n    max-height: 52vh;\n    overflow: auto;\n  }\n  .choices {\n    animation: menu-in 0.19s ease-out;\n  }\n  @keyframes menu-in {\n    from {\n      opacity: 0;\n      transform: translateY(var(--dy));\n    }\n  }\n  @keyframes tile-in {\n    from {\n      opacity: 0.5;\n      transform: translateY(5px);\n    }\n  }\n  .fresh {\n    animation: tile-in 0.205s ease-out;\n  }\n  @media (prefers-reduced-motion: reduce) {\n    * {\n      animation: none !important;\n      transition: none !important;\n    }\n  }\n  #save:disabled,\n  .auxButton:disabled {\n    opacity: 0.5;\n  }\n  #tiles .preset[data-kind='wait'] {\n    --ink: var(--sub);\n  }\n  footer small {\n    overflow-wrap: anywhere;\n  }\n\n  @media (max-width: 500px) {\n    footer {\n      flex-wrap: wrap;\n    }\n  }\n  .roleBar {\n    position: relative;\n  }\n  .sampleMenu small {\n    display: block;\n    padding: 8px;\n  }\n  .sample {\n    position: absolute;\n    right: 72px;\n    top: 10px;\n    z-index: 3;\n  }\n  .sample .anchor {\n    border: var(--line);\n    border-radius: 20px;\n    padding: 4px 11px;\n    display: flex;\n    align-items: center;\n    font-size: 12px;\n  }\n  .sample .anchor span {\n    white-space: pre;\n    max-width: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    transition: max-width 0.235s cubic-bezier(0.25, 0.06, 0.19, 1.035);\n    color: var(--sub);\n  }\n  .sample .anchor span:before {\n    content: ' ';\n  }\n  .sample.expanded span {\n    max-width: 125px;\n  }\n  .sample .anchor i {\n    width: 6px;\n    height: 6px;\n    border: solid currentColor;\n    border-width: 0 1px 1px 0;\n    transform: translateY(-2px) rotate(45deg);\n    margin-left: 9px;\n  }\n  .sample .sampleMenu {\n    position: absolute;\n    top: calc(100% + 6px);\n    right: 0;\n    width: 180px;\n    background: var(--paper);\n    padding: 5px;\n    border: var(--line);\n    border-radius: 11px;\n    box-shadow: 0 6px 20px #3925101c;\n    max-height: 35vh;\n    overflow: auto;\n    animation: studio-sample-in 0.2s ease;\n  }\n  .sample .sampleMenu button {\n    display: block;\n    width: 100%;\n    text-align: left;\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n  }\n  .sampleMenu em {\n    float: right;\n    color: var(--brand);\n  }\n  .identity .split {\n    display: grid;\n    grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);\n    height: 100px;\n    gap: 0;\n    margin-bottom: 16px;\n    transition:\n      height 0.26s,\n      grid-template-columns 0.26s,\n      gap 0.26s;\n    transition-timing-function: cubic-bezier(0.25, 0.06, 0.19, 1.035);\n  }\n  @supports (field-sizing: content) {\n    .identity .split:not(.dual) {\n      height: auto;\n    }\n    .identity .split:not(.dual) textarea {\n      field-sizing: content;\n      height: auto;\n      min-height: 100px;\n      overscroll-behavior: auto;\n    }\n  }\n  .identity .split.dual {\n    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);\n    height: clamp(250px, 57dvh, 800px);\n    gap: 16px;\n  }\n  .split textarea,\n  .split pre {\n    font: inherit;\n    line-height: 1.8;\n    margin: 0;\n    min-width: 0;\n    min-height: 0;\n    resize: none;\n    height: 100%;\n    overflow: auto;\n    white-space: pre-wrap;\n    overflow-wrap: anywhere;\n    scrollbar-width: thin;\n    scrollbar-color: var(--edge) transparent;\n    overscroll-behavior: contain;\n    padding: 12px 14px;\n    tab-size: 4;\n  }\n  .split pre {\n    border-radius: 7px;\n    background: color-mix(in srgb, currentColor 4%, transparent);\n    user-select: text;\n    animation: studio-sample-in 0.24s ease;\n  }\n  @keyframes studio-sample-in {\n    from {\n      opacity: 0;\n      transform: translateY(-6px);\n    }\n  }\n  @media (max-width: 620px) {\n    .identity .split.dual {\n      grid-template-columns: minmax(0, 1fr);\n      grid-template-rows: 1fr 1fr;\n      height: 65dvh;\n    }\n    .sample span {\n      max-width: 80px !important;\n    }\n  }\n  .editor article {\n    overflow-anchor: none;\n  }\n  .split pre {\n    color: var(--dsw-alias-label-primary);\n    font-family: inherit;\n  }\n}\n";
 
 // src/api.js
 var api = async (action, body) => {
@@ -265,133 +172,8 @@ function purpose(name) {
   return "\u5176\u4ED6";
 }
 
-// src/test-picker.jsx
-function TestPicker({ value, failed, save, busy }) {
-  const [source, sourceTo] = (0, import_react2.useState)(null), [choice, pick] = (0, import_react2.useState)(null), [menu, show] = (0, import_react2.useState)(""), [rows, list] = (0, import_react2.useState)([]);
-  const seq = (0, import_react2.useRef)(0);
-  function reset() {
-    seq.current++;
-    show("");
-    sourceTo(null);
-    pick(null);
-  }
-  const h = useHover(false, reset);
-  const mode = source || value?.source || "local";
-  const current = source ? choice : value;
-  const local = value?.source === "local";
-  const name = value?.modelName || value?.model;
-  async function load(next) {
-    const index = ++seq.current;
-    show("loading");
-    try {
-      const result = await api("testModels", { source: next });
-      if (seq.current === index) {
-        list(result);
-        show("models");
-      }
-    } catch {
-      if (seq.current === index) show("error");
-    }
-  }
-  function finish() {
-    reset();
-    h.set(false);
-  }
-  const sources = [
-    ["local", "\u672C\u5730", "\u5185\u7F6E\u6A21\u62DF\u6216\u672C\u673A\u6A21\u578B\u670D\u52A1"],
-    ["online", "\u5728\u7EBF", "DSH \u5DF2\u914D\u7F6E\u7684\u6A21\u578B \xB7 \u53EF\u80FD\u4EA7\u751F\u8D39\u7528"]
-  ];
-  const button = (0, import_react2.useRef)();
-  return /* @__PURE__ */ import_react2.default.createElement("div", { className: "testBar" }, /* @__PURE__ */ import_react2.default.createElement("b", null, "\u81EA\u5B9A\u4E49\u9884\u8BBE"), /* @__PURE__ */ import_react2.default.createElement("div", { className: "testArea" + (h.open ? " wide" : "") }, value && /* @__PURE__ */ import_react2.default.createElement("div", { className: "testHint", role: "status", title: value.label || name }, /* @__PURE__ */ import_react2.default.createElement("span", null, failed ? local ? "\u672C\u5730\u6A21\u578B\u4E0D\u53EF\u7528" : "\u5728\u7EBF\u6A21\u578B\u4E0D\u53EF\u7528" : name), /* @__PURE__ */ import_react2.default.createElement("span", null, failed ? local ? "\u8BF7\u68C0\u67E5\u672C\u5730\u670D\u52A1" : "\u8BF7\u68C0\u67E5 API \u670D\u52A1" : "\u70B9\u51FB\u5361\u7247\u8FDB\u5EA6\u6761\u9A8C\u8BC1")), /* @__PURE__ */ import_react2.default.createElement(
-    "div",
-    {
-      ...h.bind,
-      className: "testPanel",
-      onKeyDown: (e) => {
-        if (e.key === "Escape") {
-          button.current.focus();
-          finish();
-        }
-      }
-    },
-    /* @__PURE__ */ import_react2.default.createElement("div", { className: "testSegment" }, h.open && /* @__PURE__ */ import_react2.default.createElement(import_react2.default.Fragment, null, /* @__PURE__ */ import_react2.default.createElement(
-      "button",
-      {
-        disabled: busy,
-        "aria-expanded": menu === "source",
-        onClick: () => {
-          seq.current++;
-          show(menu === "source" ? "" : "source");
-        }
-      },
-      mode === "local" ? "\u672C\u5730" : "\u5728\u7EBF"
-    ), /* @__PURE__ */ import_react2.default.createElement(
-      "button",
-      {
-        disabled: busy,
-        "aria-expanded": menu === "models",
-        onClick: () => menu === "models" ? show("") : load(mode)
-      },
-      /* @__PURE__ */ import_react2.default.createElement("span", null, current?.modelName || "\u9009\u62E9\u6A21\u578B")
-    )), /* @__PURE__ */ import_react2.default.createElement(
-      "button",
-      {
-        ref: button,
-        disabled: busy,
-        "aria-disabled": h.open && !current,
-        className: !h.open && failed ? "badTest" : "",
-        onClick: () => {
-          if (!h.open) return h.set(true);
-          if (current) {
-            save(current);
-            finish();
-          }
-        }
-      },
-      h.open ? "\u786E\u5B9A" : failed ? "\u5F02\u5E38" : value ? "\u5C31\u7EEA" : "\u6D4B\u8BD5"
-    )),
-    menu && /* @__PURE__ */ import_react2.default.createElement("div", { className: "testBridge" }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "choices" }, menu === "source" ? sources.map(([key, name2, tip]) => /* @__PURE__ */ import_react2.default.createElement(
-      "button",
-      {
-        key,
-        role: "option",
-        "aria-selected": mode === key,
-        onClick: () => {
-          sourceTo(key);
-          pick(key === value?.source ? value : null);
-          load(key);
-        }
-      },
-      /* @__PURE__ */ import_react2.default.createElement("span", null, name2),
-      /* @__PURE__ */ import_react2.default.createElement("span", null, tip)
-    )) : menu === "loading" ? /* @__PURE__ */ import_react2.default.createElement("small", null, "\u6B63\u5728\u8BFB\u53D6\u6A21\u578B\u2026") : menu === "error" ? /* @__PURE__ */ import_react2.default.createElement("small", null, "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u6765\u6E90") : /* @__PURE__ */ import_react2.default.createElement(import_react2.default.Fragment, null, rows.map((m) => /* @__PURE__ */ import_react2.default.createElement(
-      "button",
-      {
-        key: JSON.stringify([m.provider, m.model]),
-        role: "option",
-        title: m.label || m.modelName,
-        "aria-selected": current?.model === m.model && current?.provider === m.provider,
-        onClick: () => {
-          sourceTo(mode);
-          pick({ ...m, source: mode });
-          show("");
-          button.current.focus();
-        }
-      },
-      /* @__PURE__ */ import_react2.default.createElement("span", null, m.providerName),
-      /* @__PURE__ */ import_react2.default.createElement("span", null, m.modelName)
-    )), mode === "local" && rows.length === 1 && /* @__PURE__ */ import_react2.default.createElement("small", null, "\u672A\u68C0\u6D4B\u5230\u672C\u673A\u6A21\u578B\uFF0C\u53EF\u4F7F\u7528\u5185\u7F6E\u6A21\u62DF"), !rows.length && /* @__PURE__ */ import_react2.default.createElement("small", null, "\u672A\u627E\u5230\u53EF\u7528\u6A21\u578B\uFF0C\u8BF7\u68C0\u67E5 DSH \u8BBE\u7F6E"))))
-  )));
-}
-
-// src/client.jsx
-var import_react6 = __toESM(require("react"), 1);
-
-// src/styles.css
-var styles_default = ".ps-root {\n  --paper: var(--dsw-alias-bg-layer-1, #f5f0e8);\n  --edge: var(--dsw-alias-border-l2, #ded7cd);\n  --line: 1px solid var(--edge);\n  --brand: var(--dsw-alias-brand-primary, #a66238);\n  --hover: var(--dsw-alias-bg-layer-2, #ebe3d9);\n  --sub: var(--dsw-alias-label-secondary, #756755);\n  font-size: 13px;\n  line-height: 1.55;\n  color: var(--dsw-alias-label-primary);\n}\n@scope (.ps-root) {\n  * {\n    box-sizing: border-box;\n  }\n  button,\n  input,\n  textarea,\n  select {\n    font: inherit;\n    color: inherit;\n    border: 0;\n    background: none;\n    outline-offset: 2px;\n    min-width: 0;\n  }\n  button,\n  select {\n    cursor: pointer;\n  }\n  button {\n    padding: 5px 10px;\n    border-radius: 6px;\n  }\n  button:hover {\n    background: var(--hover);\n  }\n  button:focus-visible,\n  select:focus-visible {\n    outline: 2px solid var(--brand);\n  }\n  dialog.editor {\n    position: fixed;\n    --gap: clamp(8px, 1.35vw, 20px);\n    --chrome: var(--dsh-frame-chrome-top, 0px);\n    inset: calc(var(--chrome) + var(--gap)) var(--gap) var(--gap);\n    border-radius: 12px;\n    background: var(--paper);\n    box-shadow: 0 8px 28px #37241126;\n    display: flex;\n    flex-direction: column;\n    overflow: hidden;\n  }\n  header,\n  footer,\n  .row,\n  .right,\n  .head {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 10px;\n  }\n  header,\n  footer {\n    padding: 12px 22px;\n    border-bottom: var(--line);\n  }\n  header b {\n    font-size: 16px;\n  }\n  footer {\n    border-bottom: none;\n    border-top: var(--line);\n  }\n  footer small {\n    color: var(--sub);\n    font-size: 12px;\n  }\n  #save {\n    background: var(--brand);\n    color: white;\n    padding: 6px 14px;\n  }\n  article {\n    overflow: auto;\n    padding: 0 24px 14px;\n    flex: 1;\n    scrollbar-width: thin;\n    scrollbar-color: #d7cec1 transparent;\n  }\n  #name,\n  textarea {\n    border: var(--line);\n    border-radius: 6px;\n    padding: 6px 10px;\n    width: min(50%, 300px);\n  }\n  textarea {\n    display: block;\n    width: 100%;\n    resize: vertical;\n    margin: 8px 0;\n  }\n  .row {\n    padding-top: 16px;\n  }\n  h2,\n  h3 {\n    margin: 0;\n    font-size: 15px;\n  }\n  h3 {\n    font-size: 14px;\n    margin-bottom: 16px;\n  }\n  .head {\n    border-top: var(--line);\n    padding: 15px 0;\n    flex-wrap: wrap;\n  }\n  .fold {\n    font-weight: 600;\n    padding: 5px 7px;\n    margin-left: -7px;\n    text-align: left;\n  }\n  .identity {\n    border: var(--line);\n    border-radius: 10px;\n    padding: 0 16px;\n    margin-top: 16px;\n  }\n  .identity .row {\n    padding: 13px 0;\n    font-weight: 600;\n    border-bottom: var(--line);\n  }\n  .identity #name {\n    font-weight: 400;\n  }\n  .identity + .head {\n    border: 0;\n    padding-top: 22px;\n  }\n  .role {\n    width: 100%;\n    display: flex;\n    align-items: center;\n    gap: 14px;\n    min-height: 51px;\n    padding: 8px 0;\n    text-align: left;\n  }\n  .role:hover {\n    background: transparent;\n  }\n  .role b,\n  .role em {\n    flex: none;\n  }\n  .role span {\n    font-size: 12px;\n    color: var(--sub);\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    flex: 1;\n  }\n  .role em {\n    display: flex;\n    align-items: center;\n    gap: 6px;\n    color: var(--brand);\n    font-style: normal;\n    padding: 5px 8px;\n    border-radius: 6px;\n    margin-right: -6px;\n  }\n  .role:hover em {\n    background: var(--hover);\n  }\n  #hint {\n    display: block;\n    font-size: 12px;\n    color: var(--sub);\n    font-weight: 400;\n    margin-top: 3px;\n  }\n  @media (max-width: 470px) {\n    .identity .row {\n      align-items: stretch;\n      flex-direction: column;\n      gap: 7px;\n    }\n    .identity #name {\n      width: 100%;\n    }\n  }\n  .rolePanel {\n    display: grid;\n    grid-template-rows: 0fr;\n    opacity: 0;\n    transition:\n      grid-template-rows 168ms cubic-bezier(0.36, 0, 0.2, 1),\n      opacity 80ms ease;\n  }\n  .rolePanel > div {\n    min-height: 0;\n    overflow: hidden;\n    padding: 0 1px;\n  }\n  .role[aria-expanded='true'] + .rolePanel {\n    grid-template-rows: 1fr;\n    opacity: 1;\n    transition:\n      grid-template-rows 235ms cubic-bezier(0.25, 0.06, 0.19, 1.035),\n      opacity 114ms ease 68ms;\n  }\n  .identity textarea {\n    margin: 0 0 16px;\n    line-height: 1.65;\n  }\n  .identity textarea:focus {\n    outline: none;\n    border-color: var(--brand);\n  }\n  .right {\n    margin-left: auto;\n    gap: 12px;\n    max-width: 100%;\n    flex-wrap: wrap;\n    justify-content: flex-end;\n  }\n  .pill {\n    border-radius: 24px !important;\n    height: 33px;\n    display: flex;\n    align-items: center;\n    border: 1px solid var(--edge);\n    border-radius: 24px;\n    overflow: hidden;\n    transition: width 168ms cubic-bezier(0.36, 0, 0.2, 1);\n    background: transparent;\n  }\n  .pill.expanded {\n    transition: width 235ms cubic-bezier(0.25, 0.06, 0.19, 1.035);\n  }\n  .pill > button {\n    height: 100%;\n    border-radius: 22px;\n    flex: none;\n    display: grid;\n    place-items: center;\n  }\n  .pill > button:hover,\n  .pill > button:active {\n    background: transparent;\n  }\n  .pill button:focus-visible {\n    outline: 1px solid currentColor;\n  }\n  .search {\n    width: 33px;\n  }\n  .search button {\n    width: 31px;\n    padding: 0;\n  }\n  .search.expanded {\n    width: 185px;\n  }\n  .search input {\n    flex: 1;\n    width: 0;\n    outline: none;\n    padding: 0;\n    opacity: 0;\n    transition: opacity 0.12s;\n  }\n  .search.expanded input {\n    opacity: 1;\n    padding-right: 9px;\n    transition: opacity 110ms ease 62ms;\n  }\n  .analyze {\n    width: 52px;\n    justify-content: flex-end;\n  }\n  .analyze.expanded {\n    width: 159px;\n  }\n  .model {\n    position: relative;\n    flex: none;\n    width: 107px;\n    display: flex;\n    align-items: center;\n    height: 21px;\n    padding: 0 11px 0 12px;\n    gap: 7px;\n    border-right: var(--line);\n    opacity: 0;\n    visibility: hidden;\n    transition:\n      opacity 70ms ease,\n      visibility 0s 70ms;\n  }\n  .model span {\n    user-select: none;\n    flex: 1;\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    font:\n      13px 'Segoe UI',\n      sans-serif;\n  }\n  .model:after {\n    content: '';\n    width: 6px;\n    height: 6px;\n    border: solid currentColor;\n    border-width: 0 1px 1px 0;\n    transform: translateY(-2px) rotate(45deg);\n  }\n\n  .analyze .model {\n    cursor: pointer;\n    text-align: left;\n  }\n  .analyze .model:focus-visible {\n    outline: none;\n    color: var(--brand);\n  }\n  .analyze:has(.model:focus-visible) {\n    box-shadow: 0 0 0 2px #ac72383d;\n  }\n  .choices {\n    scrollbar-width: thin;\n    position: fixed;\n    z-index: 10;\n    width: 159px;\n    max-width: calc(100vw - 28px);\n    padding: 5px;\n    border: 1px solid var(--edge);\n    border-radius: 11px;\n    background: var(--paper);\n    box-shadow:\n      0 6px 18px #3827121c,\n      0 1px 3px #3827120c;\n    overflow: auto;\n  }\n  .choices button {\n    display: block;\n    position: relative;\n    width: 100%;\n    text-align: left;\n    padding: 7px 6px;\n    border-radius: 7px;\n    line-height: 19px;\n  }\n  .choices button + button:before {\n    content: '';\n    position: absolute;\n    inset: 0 6px auto;\n    border-top: var(--line);\n  }\n  .choices button span {\n    display: block;\n    overflow: hidden;\n    white-space: nowrap;\n    text-overflow: ellipsis;\n  }\n  .choices button span:first-child {\n    font-size: 12px;\n    color: var(--sub);\n    padding-right: 15px;\n  }\n  .choices button:focus-visible {\n    outline: none;\n    background: var(--hover);\n  }\n  .choices button[aria-selected='true']:after {\n    position: absolute;\n    top: 7px;\n    right: 6px;\n    content: '\u2713';\n    color: var(--brand);\n  }\n  .expanded .model {\n    opacity: 1;\n    visibility: visible;\n    transition: opacity 114ms ease 68ms;\n  }\n  .analyze > button {\n    width: 50px;\n    padding: 0;\n  }\n  .expanded.analyze > button {\n    border-radius: 0 22px 22px 0;\n  }\n  .pill button:focus-visible {\n    outline-offset: -3px;\n  }\n  section {\n    padding: 10px 0;\n  }\n  section:last-child {\n    padding-bottom: 22px;\n  }\n  section:first-child {\n    padding-top: 2px;\n    border: none;\n  }\n  .grid {\n    display: grid;\n    grid-template-columns: repeat(auto-fill, minmax(min(100%, 238px), 1fr));\n    gap: 12px;\n  }\n  .card {\n    border: var(--line);\n    border-radius: 10px;\n    padding: 13px 15px;\n    min-height: 104px;\n  }\n  .card b {\n    font-size: 14px;\n    font-family: 'Segoe UI', sans-serif;\n    font-weight: 600;\n  }\n  .card p {\n    font-size: 12px;\n    color: var(--sub);\n    margin: 12px 0 0;\n  }\n  .toggle {\n    padding: 2px;\n    flex-shrink: 0;\n    width: 34px;\n    height: 19px;\n    flex: none;\n    background: var(--edge);\n    border-radius: 20px;\n  }\n  .toggle[aria-checked='true'] {\n    background: var(--brand);\n  }\n  .toggle:before {\n    content: '';\n    display: block;\n    background: white;\n    width: 15px;\n    height: 15px;\n    border-radius: 50%;\n    transition: transform 0.16s;\n  }\n  .toggle[aria-checked='true']:before {\n    transform: translateX(15px);\n  }\n  .toggle:hover {\n    filter: brightness(0.95);\n  }\n  .toggle[aria-checked='false']:hover {\n    background: #c8bbae;\n  }\n  [hidden] {\n    display: none !important;\n  }\n  @media (max-width: 600px) {\n    article {\n      padding: 0 14px;\n    }\n    header,\n    footer {\n      padding: 10px 14px;\n    }\n    footer small {\n      max-width: 35%;\n    }\n    .right {\n      gap: 6px;\n    }\n    .grid {\n      grid-template-columns: 1fr;\n    }\n  }\n  @media (prefers-reduced-motion: reduce) {\n    * {\n      transition: none !important;\n    }\n  }\n\n  .analyze > button[aria-disabled='true'] {\n    opacity: 0.52;\n    cursor: default;\n  }\n\n  dialog {\n    width: min(390px, 92vw);\n    border: var(--line);\n    color: inherit;\n    background: var(--paper);\n    border-radius: 12px;\n    padding: 21px;\n    box-shadow: 0 14px 44px #30251b26;\n  }\n  dialog::backdrop {\n    background: #231b142b;\n  }\n  #remove p {\n    line-height: 1.8;\n    margin: 12px 0 18px;\n  }\n  #remove button {\n    float: right;\n    background: var(--brand);\n    color: white;\n    padding: 6px 15px;\n  }\n  #remove button:hover {\n    background: #91542f;\n  }\n\n  body {\n    background: var(--paper);\n  }\n  #tiles {\n    display: grid;\n    gap: 14px;\n  }\n  #tiles > div,\n  #add {\n    height: 198px;\n    position: relative;\n    border: var(--line);\n    border-radius: 10px;\n    display: flex;\n    flex-direction: column;\n    min-width: 0;\n  }\n  #add {\n    border-style: dashed;\n    border-color: var(--edge);\n    align-items: center;\n    justify-content: center;\n    gap: 9px;\n    font-size: 14px;\n    color: var(--sub);\n  }\n  #add svg {\n    width: 24px;\n    height: 24px;\n  }\n  .openTile {\n    flex: 1;\n    display: block;\n    text-align: left;\n    padding: 16px 44px 16px 16px;\n    overflow: hidden;\n    display: flex;\n    align-items: flex-start;\n  }\n  .openTile b {\n    white-space: nowrap;\n    text-overflow: ellipsis;\n    overflow: hidden;\n    font-size: 15px;\n  }\n  .more {\n    position: absolute;\n    top: 10px;\n    right: 10px;\n    font-size: 17px;\n    line-height: 20px;\n  }\n  .actions {\n    position: absolute;\n    top: 45px;\n    right: 12px;\n    width: 160px;\n    padding: 4px;\n    border: var(--line);\n    background: var(--paper);\n    border-radius: 8px;\n    box-shadow: 0 4px 14px #30251b21;\n    z-index: 1;\n  }\n  .actions button {\n    display: block;\n    width: 100%;\n    text-align: left;\n  }\n  .actions button:last-child {\n    color: #b9472a;\n  }\n  .verify {\n    margin: 0 16px;\n    border-top: var(--line);\n    border-radius: 0;\n    padding: 14px 0;\n    display: flex;\n    gap: 12px;\n    align-items: center;\n    font-size: 12px;\n  }\n  .verify i {\n    background: var(--edge);\n    height: 5px;\n    flex: 1;\n    border-radius: 4px;\n    overflow: hidden;\n  }\n  .verify u {\n    display: block;\n    height: 100%;\n    width: 0;\n    background: var(--brand);\n    transition: width 0.16s;\n  }\n  .verify:disabled {\n    cursor: default;\n    color: inherit;\n  }\n\n  #shade {\n    position: fixed;\n    inset: 0;\n    background: #20160b32;\n  }\n  #remove button:first-child:not(:only-child) {\n    background: none;\n    color: inherit;\n    float: none;\n  }\n  #remove form {\n    display: flex;\n    gap: 8px;\n    justify-content: flex-end;\n  }\n  #remove p {\n    overflow-wrap: anywhere;\n  }\n\n  #tiles .preset {\n    --ink: #98603c;\n  }\n  #tiles .preset[data-kind='ok'] {\n    --ink: #358047;\n  }\n  #tiles .preset[data-kind='warn'] {\n    --ink: #99660e;\n  }\n  #tiles .preset[data-kind='fail'] {\n    --ink: #bb4331;\n  }\n  #tiles .openTile {\n    display: block;\n    padding: 0 16px;\n    border-radius: 10px 10px 0 0;\n    text-align: left;\n    flex: 1;\n  }\n  .openTile b {\n    display: block;\n    padding: 15px 30px 12px 0;\n    border-bottom: var(--line);\n  }\n  .openTile .info {\n    display: grid;\n    gap: 5px;\n    font-size: 12px;\n    color: var(--sub);\n    padding-top: 11px;\n  }\n  .openTile .msg {\n    display: block;\n    color: var(--ink);\n    font-size: 12px;\n    line-height: 18px;\n    margin-top: 7px;\n    min-height: 36px;\n  }\n  #tiles .verify {\n    position: relative;\n    margin: 0;\n    border: 0;\n    border-radius: 0 0 10px 10px;\n    padding: 14px 16px;\n    gap: 14px;\n    line-height: 20px;\n  }\n  .verify:before {\n    content: '';\n    position: absolute;\n    top: 0;\n    left: 16px;\n    right: 16px;\n    border-top: var(--line);\n  }\n  .verify i {\n    position: relative;\n    overflow: visible;\n  }\n  .verify u {\n    background: var(--ink);\n    border-radius: 4px;\n  }\n  .verify > span {\n    color: var(--ink);\n  }\n  .preset[data-kind='idle'] .verify > span {\n    color: inherit;\n  }\n  .pin {\n    position: absolute;\n    top: 50%;\n    width: 20px;\n    height: 27px;\n    transform: translate(-50%, -80%);\n    opacity: 0;\n    transition: opacity 0.14s;\n    display: grid;\n    place-items: center;\n    color: #a19688;\n  }\n  .pin:before {\n    content: '';\n    width: 10px;\n    height: 10px;\n    background: currentColor;\n    border-radius: 50% 50% 50% 2px;\n    transform: rotate(-45deg);\n    box-shadow: 0 0 0 1.5px var(--paper);\n  }\n  .pin:after {\n    content: '';\n    position: absolute;\n    background: var(--paper);\n    border-radius: 50%;\n    width: 4px;\n    height: 4px;\n  }\n  .pin.reached {\n    color: var(--ink);\n  }\n  .verify:hover .pin,\n  .verify:focus-visible .pin,\n  .pin.stop {\n    opacity: 1;\n  }\n  .pin em {\n    display: none;\n    position: absolute;\n    bottom: 27px;\n    font:\n      12px/1.5 'Microsoft YaHei UI',\n      sans-serif;\n    white-space: nowrap;\n    background: #382f28;\n    color: #fff;\n    padding: 4px 9px;\n    border-radius: 6px;\n    pointer-events: none;\n  }\n  .pin:hover em {\n    display: block;\n  }\n  .pin:last-child em {\n    right: -12px;\n  }\n  .pin:nth-child(2) em {\n    left: -12px;\n  }\n\n  #tiles .actions button:disabled {\n    opacity: 0.55;\n    cursor: default;\n  }\n\n  .verify i {\n    flex: 1;\n    min-width: 0;\n  }\n  .verify > span {\n    width: 30px;\n    flex: none;\n    white-space: nowrap;\n    font-variant-numeric: tabular-nums;\n  }\n\n  .preset .verify > span {\n    display: block;\n    text-align: center;\n  }\n  .preset button.openTile {\n    display: flex !important;\n    flex-direction: column;\n    align-items: stretch;\n  }\n  .preset .openTile b {\n    flex: none;\n    text-align: left;\n  }\n  .slide {\n    position: relative;\n    flex: 1;\n    overflow: hidden;\n    text-align: left;\n  }\n  .preset .slide .info,\n  .preset .slide .msg {\n    position: absolute;\n    inset: 0;\n    margin: 0;\n    padding: 0;\n    display: flex;\n    flex-direction: column;\n    justify-content: center;\n    gap: 7px;\n    transition: transform 270ms cubic-bezier(0.25, 0.06, 0.19, 1);\n    font-size: 12px;\n    line-height: 18px;\n  }\n  .slide .msg {\n    transform: translateY(100%);\n  }\n  .slide .msg span:last-child {\n    color: var(--sub);\n  }\n  .preset.notice .slide .info {\n    transform: translateY(-100%);\n  }\n  .preset.notice .slide .msg {\n    transform: translateY(0);\n  }\n  .preset .verify .pin {\n    visibility: hidden;\n    opacity: 0;\n    pointer-events: none;\n  }\n  .preset[data-kind='fail'] .verify .pin.reached,\n  .preset[data-kind='warn'] .verify .pin.stop {\n    visibility: visible;\n    opacity: 1;\n    pointer-events: auto;\n  }\n  .preset[data-kind='fail'] .pin.reached:not(.stop) {\n    color: #7b7166;\n  }\n  .preset[data-kind='warn'] .verify u {\n    background: #358047;\n  }\n  .preset[data-kind='warn'] .pin.stop {\n    color: #c28613;\n  }\n\n  .preset[data-kind='off'] {\n    background: color-mix(in srgb, var(--paper), gray 14%);\n    color: var(--sub);\n    --line: 1px solid var(--edge);\n    --hover: var(--dsw-alias-bg-layer-2, #dedbd6);\n  }\n  .preset[data-kind='off'] .openTile .info {\n    color: var(--sub);\n  }\n  .preset[data-kind='off'] .verify {\n    background: transparent;\n    cursor: default;\n  }\n  .preset[data-kind='off'] .actions {\n    color: inherit;\n  }\n  .editor header {\n    min-height: 54px;\n  }\n  .preset[data-kind='off'] .verify u {\n    background: #aaa7a1;\n  }\n  .preset[data-kind='off'] .verify > span {\n    color: var(--sub);\n  }\n\n  #tiles {\n    margin-top: 16px;\n    min-height: 622px;\n    align-content: start;\n    grid-template-columns: repeat(3, minmax(0, 1fr));\n  }\n  .studioBoard {\n    container-type: inline-size;\n    border: var(--line);\n    border-radius: 11px;\n    padding: 0 16px 16px;\n    position: relative;\n  }\n  .testBar {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    height: 65px;\n    border-bottom: var(--line);\n    position: relative;\n    z-index: 8;\n  }\n  .testBar > b {\n    font-size: 15px;\n    white-space: nowrap;\n  }\n  .testArea {\n    display: flex;\n    align-items: center;\n    gap: 12px;\n    min-width: 0;\n  }\n  .testHint {\n    font-size: 11px;\n    color: var(--sub);\n    line-height: 16px;\n    text-align: right;\n    min-width: 0;\n    transition:\n      opacity 120ms,\n      transform 160ms;\n  }\n  .testHint span,\n  .testSegment span {\n    display: block;\n    white-space: nowrap;\n    text-overflow: ellipsis;\n    overflow: hidden;\n  }\n  .testHint span + span {\n    margin-top: 2px;\n  }\n  .wide .testHint {\n    opacity: 0;\n    transform: translateX(-10px);\n    pointer-events: none;\n  }\n  .testPanel {\n    position: relative;\n    flex: none;\n    width: 52px;\n    height: 33px;\n  }\n  .testSegment {\n    display: flex;\n    align-items: center;\n    position: absolute;\n    right: 0;\n    width: 52px;\n    height: 33px;\n    border: var(--line);\n    border-radius: 22px !important;\n    background: var(--paper);\n    overflow: hidden;\n    transition: width 168ms cubic-bezier(0.36, 0, 0.2, 1);\n  }\n  .wide .testSegment {\n    width: min(282px, 100cqw);\n    transition: width 235ms cubic-bezier(0.25, 0.06, 0.19, 1.035);\n  }\n  .testSegment button {\n    padding: 0 9px;\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    white-space: nowrap;\n    gap: 8px;\n    height: 20px;\n    border-radius: 0;\n    background: none;\n  }\n  .testSegment button:last-child {\n    flex: none;\n    width: 50px;\n    margin-left: auto;\n  }\n  .testSegment button:not(:last-child) {\n    border-right: var(--line);\n    animation: menu-in 180ms ease-out;\n    flex: 1;\n  }\n  .testSegment button:first-child:not(:last-child) {\n    flex: none;\n    width: 75px;\n  }\n  .testSegment button:not(:last-child):after {\n    content: '';\n    width: 6px;\n    height: 6px;\n    flex: none;\n    border: solid currentColor;\n    border-width: 0 1px 1px 0;\n    transform: translateY(-2px) rotate(45deg);\n  }\n  .testSegment button[aria-disabled='true'] {\n    opacity: 0.5;\n    cursor: default;\n  }\n  .badTest {\n    color: var(--dsw-alias-danger, #bd392b);\n  }\n  .testBridge {\n    position: absolute;\n    right: 0;\n    top: 100%;\n    padding-top: 6px;\n    width: min(282px, 100cqw);\n  }\n  .testBridge .choices {\n    position: static;\n    width: 100%;\n    max-height: min(320px, 48vh);\n  }\n  .testBridge small {\n    display: block;\n    padding: 8px;\n    color: var(--sub);\n  }\n  @container (max-width:736px) {\n    #tiles {\n      grid-template-columns: repeat(2, minmax(0, 1fr));\n    }\n  }\n  @container (max-width:516px) {\n    #tiles {\n      grid-template-columns: minmax(0, 1fr);\n    }\n  }\n  @container (max-width:380px) {\n    .testBar:has(.wide) > b {\n      visibility: hidden;\n    }\n  }\n  dialog {\n    color: inherit;\n    font: inherit;\n  }\n  dialog.editor {\n    width: calc(100vw - 2 * var(--gap));\n    height: calc(100dvh - var(--chrome) - 2 * var(--gap));\n    max-width: none;\n    max-height: none;\n    padding: 0;\n    border: none;\n    margin: 0;\n  }\n  .editor .toggle {\n    border-radius: 11px !important;\n  }\n  .editor .toggle:before {\n    border-radius: 50% !important;\n  }\n  dialog.editor:not([open]) {\n    display: none;\n  }\n  .editor article {\n    min-height: 0;\n    overscroll-behavior: contain;\n  }\n  .preset[data-kind='off'] {\n    color: var(--sub);\n  }\n  #tiles .preset[data-kind='warn'].review .verify u {\n    background: var(--ink);\n  }\n  button:disabled {\n    cursor: default;\n  }\n  #tiles .verify > span {\n    text-align: center;\n  }\n  .card .row {\n    padding: 0;\n    align-items: flex-start;\n  }\n  .card .row button:first-child {\n    text-align: left;\n    padding: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n  }\n  .card p {\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n    overflow: hidden;\n    overflow-wrap: anywhere;\n  }\n  #remove p {\n    white-space: pre-wrap;\n    max-height: 52vh;\n    overflow: auto;\n  }\n  .choices {\n    animation: menu-in 0.19s ease-out;\n  }\n  @keyframes menu-in {\n    from {\n      opacity: 0;\n      transform: translateY(var(--dy));\n    }\n  }\n  @keyframes tile-in {\n    from {\n      opacity: 0.5;\n      transform: translateY(5px);\n    }\n  }\n  .fresh {\n    animation: tile-in 0.205s ease-out;\n  }\n  @media (prefers-reduced-motion: reduce) {\n    * {\n      animation: none !important;\n      transition: none !important;\n    }\n  }\n  #save:disabled,\n  .analyze > button:disabled {\n    opacity: 0.5;\n  }\n  #tiles .preset[data-kind='wait'] {\n    --ink: var(--sub);\n  }\n  footer small {\n    overflow-wrap: anywhere;\n  }\n\n  @media (max-width: 500px) {\n    footer {\n      flex-wrap: wrap;\n    }\n  }\n}\n";
-
 // src/gallery.jsx
-var import_react3 = __toESM(require("react"), 1);
+var import_react2 = __toESM(require("react"), 1);
 
 // src/status.js
 var stages = [
@@ -412,7 +194,7 @@ function failure(message = "", stage = -1) {
   if (/ENOSPC/.test(message)) return fail(3, "\u4FDD\u5B58\u5931\u8D25 \xB7 \u78C1\u76D8\u7A7A\u95F4\u4E0D\u8DB3\u3002", "\u91CA\u653E\u7A7A\u95F4\u540E\u91CD\u8BD5\u3002");
   if (/EACCES|EPERM|EROFS/.test(message))
     return fail(stage === 2 ? 2 : 3, "\u65E0\u6CD5\u8BBF\u95EE\u672C\u673A\u6587\u4EF6\u3002", "\u68C0\u67E5\u76EE\u5F55\u6743\u9650\u540E\u91CD\u8BD5\u3002");
-  if (message.includes("CHECK_OK")) return fail(2, "\u65E0\u5934\u6D4B\u8BD5 \xB7 \u56DE\u590D\u4E0D\u7B26\u5408\u8981\u6C42\u3002", "\u8BF7\u66F4\u6362\u6D4B\u8BD5\u6A21\u578B\u540E\u91CD\u8BD5\u3002");
+  if (message.includes("CHECK_OK")) return fail(2, "\u65E0\u5934\u6D4B\u8BD5 \xB7 \u56DE\u590D\u4E0D\u7B26\u5408\u8981\u6C42\u3002", "\u8BF7\u68C0\u67E5 DSH \u8F85\u52A9\u6A21\u578B\u540E\u91CD\u8BD5\u3002");
   if (stage === 2)
     return fail(
       2,
@@ -453,13 +235,13 @@ function status(r, data) {
 
 // src/gallery.jsx
 function Popup({ title, message, confirm, close }) {
-  const ref = (0, import_react3.useRef)();
-  (0, import_react3.useEffect)(() => {
+  const ref = (0, import_react2.useRef)();
+  (0, import_react2.useEffect)(() => {
     const d = ref.current;
     d.showModal();
     return () => d.close();
   }, []);
-  return /* @__PURE__ */ import_react3.default.createElement("dialog", { id: "remove", "aria-label": title, ref, onCancel: close }, /* @__PURE__ */ import_react3.default.createElement("h2", null, title), /* @__PURE__ */ import_react3.default.createElement("p", null, message), /* @__PURE__ */ import_react3.default.createElement(
+  return /* @__PURE__ */ import_react2.default.createElement("dialog", { id: "remove", "aria-label": title, ref, onCancel: close }, /* @__PURE__ */ import_react2.default.createElement("h2", null, title), /* @__PURE__ */ import_react2.default.createElement("p", null, message), /* @__PURE__ */ import_react2.default.createElement(
     "form",
     {
       onSubmit: (e) => {
@@ -468,15 +250,15 @@ function Popup({ title, message, confirm, close }) {
         confirm?.();
       }
     },
-    confirm && /* @__PURE__ */ import_react3.default.createElement("button", { type: "button", onClick: close }, "\u53D6\u6D88"),
-    /* @__PURE__ */ import_react3.default.createElement("button", { id: "save" }, confirm ? "\u786E\u8BA4\u5220\u9664" : "\u77E5\u9053\u4E86")
+    confirm && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", onClick: close }, "\u53D6\u6D88"),
+    /* @__PURE__ */ import_react2.default.createElement("button", { id: "save" }, confirm ? "\u786E\u8BA4\u5220\u9664" : "\u77E5\u9053\u4E86")
   ));
 }
 function Tile({ r, data, edit, run, notice, busy, override, fresh }) {
   const p = r.draft || r.active;
   const [kind, label, percent, node, msg, tip] = override || status(r, data);
-  const [menu, setMenu] = (0, import_react3.useState)(false), ref = (0, import_react3.useRef)();
-  (0, import_react3.useEffect)(() => {
+  const [menu, setMenu] = (0, import_react2.useState)(false), ref = (0, import_react2.useRef)();
+  (0, import_react2.useEffect)(() => {
     if (!menu) return;
     const outside = (e) => {
       if (!ref.current?.contains(e.target)) setMenu(false);
@@ -484,7 +266,7 @@ function Tile({ r, data, edit, run, notice, busy, override, fresh }) {
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [menu]);
-  return /* @__PURE__ */ import_react3.default.createElement(
+  return /* @__PURE__ */ import_react2.default.createElement(
     "div",
     {
       "data-kind": kind,
@@ -493,8 +275,8 @@ function Tile({ r, data, edit, run, notice, busy, override, fresh }) {
         if (e.key === "Escape") setMenu(false);
       }
     },
-    /* @__PURE__ */ import_react3.default.createElement("button", { className: "openTile", disabled: busy, onClick: () => edit(r) }, /* @__PURE__ */ import_react3.default.createElement("b", { title: p.name }, p.name), /* @__PURE__ */ import_react3.default.createElement("span", { className: "slide" }, /* @__PURE__ */ import_react3.default.createElement("span", { className: "info", "aria-hidden": !!msg }, /* @__PURE__ */ import_react3.default.createElement("span", null, "\u9884\u8BBE\uFF1A", p.prompt ? "\u5DF2\u7F16\u8F91" : "\u7EE7\u627F\u6807\u51C6"), /* @__PURE__ */ import_react3.default.createElement("span", null, "\u5DE5\u5177\uFF1A", data.tools.filter((t) => !p.deny.includes(t.name)).length, " / ", data.tools.length, " \u9879\u5DF2\u9009")), /* @__PURE__ */ import_react3.default.createElement("span", { className: "msg", title: r.error || r.issue, "aria-live": "polite" }, /* @__PURE__ */ import_react3.default.createElement("span", null, msg), /* @__PURE__ */ import_react3.default.createElement("span", null, tip)))),
-    /* @__PURE__ */ import_react3.default.createElement("div", { ref }, /* @__PURE__ */ import_react3.default.createElement(
+    /* @__PURE__ */ import_react2.default.createElement("button", { className: "openTile", disabled: busy, onClick: () => edit(r) }, /* @__PURE__ */ import_react2.default.createElement("b", { title: p.name }, p.name), /* @__PURE__ */ import_react2.default.createElement("span", { className: "slide" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "info", "aria-hidden": !!msg }, /* @__PURE__ */ import_react2.default.createElement("span", null, "\u9884\u8BBE\uFF1A", p.prompt ? "\u5DF2\u7F16\u8F91" : "\u7EE7\u627F\u6807\u51C6"), /* @__PURE__ */ import_react2.default.createElement("span", null, "\u5DE5\u5177\uFF1A", data.tools.filter((t) => !p.deny.includes(t.name)).length, " / ", data.tools.length, " \u9879\u5DF2\u9009")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "msg", title: r.error || r.issue, "aria-live": "polite" }, /* @__PURE__ */ import_react2.default.createElement("span", null, msg), /* @__PURE__ */ import_react2.default.createElement("span", null, tip)))),
+    /* @__PURE__ */ import_react2.default.createElement("div", { ref }, /* @__PURE__ */ import_react2.default.createElement(
       "button",
       {
         className: "more",
@@ -504,14 +286,14 @@ function Tile({ r, data, edit, run, notice, busy, override, fresh }) {
         onClick: () => setMenu(!menu)
       },
       "\u22EE"
-    ), menu && /* @__PURE__ */ import_react3.default.createElement("div", { className: "actions", onClick: () => setMenu(false) }, /* @__PURE__ */ import_react3.default.createElement(
+    ), menu && /* @__PURE__ */ import_react2.default.createElement("div", { className: "actions", onClick: () => setMenu(false) }, /* @__PURE__ */ import_react2.default.createElement(
       "button",
       {
         disabled: !r.active || busy,
         onClick: () => run("toggle", { id: r.id, enabled: !r.loaded })
       },
       r.loaded ? "\u505C\u7528" : "\u542F\u7528"
-    ), /* @__PURE__ */ import_react3.default.createElement(
+    ), /* @__PURE__ */ import_react2.default.createElement(
       "button",
       {
         disabled: busy,
@@ -523,7 +305,7 @@ function Tile({ r, data, edit, run, notice, busy, override, fresh }) {
       },
       "\u5220\u9664"
     ))),
-    /* @__PURE__ */ import_react3.default.createElement(
+    /* @__PURE__ */ import_react2.default.createElement(
       "button",
       {
         className: "verify",
@@ -531,19 +313,69 @@ function Tile({ r, data, edit, run, notice, busy, override, fresh }) {
         "aria-label": "\u9A8C\u8BC1\u9884\u8BBE " + p.name + " " + label,
         onClick: () => run("verify", { id: r.id, saved: true })
       },
-      /* @__PURE__ */ import_react3.default.createElement("i", null, /* @__PURE__ */ import_react3.default.createElement("u", { style: { width: percent + "%" } }), stages.map(
-        ([x, t], i) => node >= i && /* @__PURE__ */ import_react3.default.createElement(
+      /* @__PURE__ */ import_react2.default.createElement("i", null, /* @__PURE__ */ import_react2.default.createElement("u", { style: { width: percent + "%" } }), stages.map(
+        ([x, t], i) => node >= i && /* @__PURE__ */ import_react2.default.createElement(
           "span",
           {
             key: t,
+            "data-end": i === stages.length - 1 ? true : void 0,
             className: "pin reached " + (node === i ? "stop" : ""),
             style: { left: x + "%" }
           },
-          /* @__PURE__ */ import_react3.default.createElement("em", null, t)
+          /* @__PURE__ */ import_react2.default.createElement("em", null, t)
         )
       )),
-      /* @__PURE__ */ import_react3.default.createElement("span", null, label)
+      /* @__PURE__ */ import_react2.default.createElement("span", null, label)
     )
+  );
+}
+
+// src/sample-picker.jsx
+var import_react3 = __toESM(require("react"), 1);
+function SamplePicker({ value, choose }) {
+  const [open, setOpen] = (0, import_react3.useState)(false), [items, setItems] = (0, import_react3.useState)(null), [error, report] = (0, import_react3.useState)(false);
+  const hover = useHover(false, () => setOpen(false));
+  const button = (0, import_react3.useRef)();
+  async function toggle() {
+    hover.set(true);
+    setOpen(!open);
+    if (open || items) return;
+    report(false);
+    try {
+      setItems(await api("samples"));
+    } catch {
+      report(true);
+    }
+  }
+  return /* @__PURE__ */ import_react3.default.createElement(
+    "div",
+    {
+      ...hover.bind,
+      className: "sample" + (hover.open || open || value ? " expanded" : ""),
+      onKeyDown: (e) => {
+        if (e.key === "Escape" && open) {
+          e.preventDefault();
+          setOpen(false);
+          button.current.focus();
+        }
+      }
+    },
+    /* @__PURE__ */ import_react3.default.createElement("button", { className: "anchor", ref: button, "aria-expanded": open, onClick: toggle }, "\u6837\u672C", /* @__PURE__ */ import_react3.default.createElement("span", null, value ? " \xB7 " + value.name : "\u9009\u62E9\u9884\u8BBE"), /* @__PURE__ */ import_react3.default.createElement("i", null)),
+    open && /* @__PURE__ */ import_react3.default.createElement("div", { className: "sampleMenu" }, !items ? /* @__PURE__ */ import_react3.default.createElement("small", null, error ? "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00" : "\u6B63\u5728\u8BFB\u53D6\u2026") : [null, ...items].map((item) => /* @__PURE__ */ import_react3.default.createElement(
+      "button",
+      {
+        key: item?.id || "",
+        title: item?.name || "\u65E0",
+        onClick: () => {
+          button.current.closest("article").scrollTop = 0;
+          choose(item);
+          setOpen(false);
+          button.current.focus({ preventScroll: true });
+        }
+      },
+      item?.name || "\u65E0",
+      item?.id === value?.id && /* @__PURE__ */ import_react3.default.createElement("em", null, "\u2713")
+    )))
   );
 }
 
@@ -768,6 +600,7 @@ function motion(d, reverse) {
 }
 function Editor({ data, record, run, notice, error, busy, close }) {
   const dialog = (0, import_react5.useRef)(), area = (0, import_react5.useRef)(), closing = (0, import_react5.useRef)(false);
+  const [sample, choose] = (0, import_react5.useState)(null);
   const assistant = useAssistant(dialog);
   const [form, set] = (0, import_react5.useState)(() => ({
     ...record?.draft || record?.active || { name: "", prompt: "", deny: [] },
@@ -793,33 +626,18 @@ function Editor({ data, record, run, notice, error, busy, close }) {
       close();
     }
   }
-  const changed = data.tools.filter((t) => t.changed).map((t) => t.name);
+  const changed = [...data.tools, ...data.components].filter((t) => t.changed).map((t) => t.name);
   const missing = form.deny.filter((n) => !data.tools.some((t) => t.name === n));
   const removed = record?.baseline?.filter((n) => !data.tools.some((t) => t.name === n)) || [];
-  function analyze(scope) {
-    const items = data[scope], type = scope === "tools" ? "\u5DE5\u5177" : "\u7EC4\u4EF6", count = items.filter((t) => !t.note).length;
-    if (!count)
-      return notice({
-        title: "\u8BE5\u6A21\u578B\u5DF2\u5B8C\u6210\u5206\u6790",
-        message: "\u5F53\u524D" + type + "\u5DF2\u7531 " + data.model.label + " \u5206\u6790\u8FC7\u3002\u5982\u9700\u91CD\u65B0\u5206\u6790\uFF0C\u8BF7\u9009\u62E9\u5176\u4ED6\u6A21\u578B\u540E\u518D\u6B21\u70B9\u51FB\u300C\u5206\u6790\u300D\u3002"
-      });
-    if (scope === "components") show(true);
-    say("\u6B63\u5728\u5206\u6790 " + count + " \u9879" + type + "\u2026");
-    run("analyze", { scope, all: true, model: data.model }).then(
-      (ok) => say(ok ? "\u5DF2\u66F4\u65B0" + type + "\u8BF4\u660E\u3002" : "")
-    );
+  const [analysisStatus, updateStatus] = (0, import_react5.useState)(null);
+  async function analyze() {
+    updateStatus({ reading: true });
+    say("\u6B63\u5728\u6838\u5BF9\u5DE5\u5177\u548C\u6807\u51C6\u9884\u8BBE\u7EC4\u4EF6\u7684\u5DF2\u6709\u8BF4\u660E\u2026");
+    const result = await run("analyze");
+    const failed = result?.unconfigured || result?.serviceError;
+    updateStatus(failed ? result : null);
+    say(result && !failed && !result.duplicate ? "\u5DF2\u66F4\u65B0\u5DE5\u5177\u548C\u6807\u51C6\u9884\u8BBE\u7EC4\u4EF6\u8BF4\u660E\u3002" : "");
   }
-  const actions = (scope) => /* @__PURE__ */ import_react5.default.createElement(
-    Analyze,
-    {
-      ...{ models, busy, model: data.model },
-      select: (m) => {
-        say("");
-        run("model", m);
-      },
-      analyze: () => analyze(scope)
-    }
-  );
   const groups = /* @__PURE__ */ new Map();
   for (const t of data.tools) {
     const k = purpose(t.name) === "\u5176\u4ED6" ? t.note?.group || "\u5176\u4ED6" : purpose(t.name);
@@ -877,7 +695,7 @@ function Editor({ data, record, run, notice, error, busy, close }) {
         value: form.name,
         onChange: (e) => set({ ...form, name: e.target.value })
       }
-    )), /* @__PURE__ */ import_react5.default.createElement(
+    )), /* @__PURE__ */ import_react5.default.createElement("div", { className: "roleBar" }, /* @__PURE__ */ import_react5.default.createElement(
       "button",
       {
         className: "role",
@@ -890,7 +708,7 @@ function Editor({ data, record, run, notice, error, busy, close }) {
       /* @__PURE__ */ import_react5.default.createElement("b", null, "\u89D2\u8272\u8BF4\u660E"),
       /* @__PURE__ */ import_react5.default.createElement("span", null, !role && (form.prompt.trim() || "\u7EE7\u627F\u6807\u51C6\u6A21\u5F0F")),
       /* @__PURE__ */ import_react5.default.createElement("em", null, role ? "\u6536\u8D77" : "\u7F16\u8F91")
-    ), /* @__PURE__ */ import_react5.default.createElement("div", { className: "rolePanel", "aria-hidden": !role }, /* @__PURE__ */ import_react5.default.createElement("div", null, /* @__PURE__ */ import_react5.default.createElement(
+    ), role && /* @__PURE__ */ import_react5.default.createElement(SamplePicker, { value: sample, choose })), /* @__PURE__ */ import_react5.default.createElement("div", { className: "rolePanel", "aria-hidden": !role }, /* @__PURE__ */ import_react5.default.createElement("div", null, /* @__PURE__ */ import_react5.default.createElement("div", { className: sample ? "split dual" : "split" }, /* @__PURE__ */ import_react5.default.createElement(
       "textarea",
       {
         "aria-label": "\u89D2\u8272\u8BF4\u660E",
@@ -902,18 +720,18 @@ function Editor({ data, record, run, notice, error, busy, close }) {
         value: form.prompt,
         onChange: (e) => set({ ...form, prompt: e.target.value })
       }
-    )))), /* @__PURE__ */ import_react5.default.createElement("div", { className: "head" }, /* @__PURE__ */ import_react5.default.createElement("h2", null, "\u5DE5\u5177 \xB7 \u5DF2\u5173\u95ED ", form.deny.length, " \u4E2A"), /* @__PURE__ */ import_react5.default.createElement("div", { className: "right" }, /* @__PURE__ */ import_react5.default.createElement(Search, { query, change: search }), actions("tools"))), changed.length > 0 && /* @__PURE__ */ import_react5.default.createElement("p", null, "\u5DE5\u5177\u5B9A\u4E49\u5DF2\u66F4\u65B0 \xB7 ", changed.join("\u3001"), "\u3002\u70B9\u51FB\u300C\u5206\u6790\u300D\u66F4\u65B0\u8BF4\u660E\u3002"), removed.length > 0 && /* @__PURE__ */ import_react5.default.createElement("p", null, "\u5DF2\u79FB\u9664\u7684\u5DE5\u5177\uFF1A", removed.join("\u3001")), missing.length > 0 && /* @__PURE__ */ import_react5.default.createElement("button", { onClick: () => set({ ...form, deny: form.deny.filter((n) => !missing.includes(n)) }) }, "\u79FB\u9664\u5931\u6548\u9879 \xB7 ", missing.join("\u3001")), record?.added?.length > 0 && /* @__PURE__ */ import_react5.default.createElement("p", null, "\u65B0\u589E\u5DE5\u5177\uFF1A", record.added.join("\u3001")), /* @__PURE__ */ import_react5.default.createElement("div", null, [...groups].map(([k, items]) => /* @__PURE__ */ import_react5.default.createElement("section", { key: k }, /* @__PURE__ */ import_react5.default.createElement("h3", null, k), cards(items, true))), !groups.size && /* @__PURE__ */ import_react5.default.createElement("p", null, "\u6CA1\u6709\u5339\u914D\u7684\u5DE5\u5177")), /* @__PURE__ */ import_react5.default.createElement("div", { className: "head" }, /* @__PURE__ */ import_react5.default.createElement("h2", null, /* @__PURE__ */ import_react5.default.createElement("button", { className: "fold", "aria-expanded": parts, onClick: () => show(!parts) }, "\u6807\u51C6\u9884\u8BBE\u7EC4\u4EF6 \xB7 ", data.components.length)), actions("components")), parts && /* @__PURE__ */ import_react5.default.createElement(import_react5.default.Fragment, null, /* @__PURE__ */ import_react5.default.createElement("p", null, "\u7EC4\u4EF6\u53EA\u8BFB\u3002\u4F1A\u8BDD\u989D\u5916\u5DE5\u5177\u7531 DSH \u7BA1\u7406\u3002", data.extras.join("\u3001")), cards(data.components, false), /* @__PURE__ */ import_react5.default.createElement(
+    ), sample && /* @__PURE__ */ import_react5.default.createElement("pre", { key: sample.id, "aria-label": "\u6837\u672C\u539F\u6587", tabIndex: role ? 0 : -1 }, sample.text || "\u6CA1\u6709\u53EF\u8BFB\u53D6\u7684\u89D2\u8272\u8BF4\u660E\u3002"))))), /* @__PURE__ */ import_react5.default.createElement("div", { className: "head" }, /* @__PURE__ */ import_react5.default.createElement("h2", null, "\u5DE5\u5177 \xB7 \u5DF2\u5173\u95ED ", form.deny.length, " \u4E2A"), /* @__PURE__ */ import_react5.default.createElement("div", { className: "right" }, /* @__PURE__ */ import_react5.default.createElement(Search, { query, change: search }), /* @__PURE__ */ import_react5.default.createElement(ModelHint, { status: analysisStatus }), /* @__PURE__ */ import_react5.default.createElement("button", { className: "auxButton analyze", disabled: busy, onClick: analyze }, "\u5206\u6790"))), changed.length > 0 && /* @__PURE__ */ import_react5.default.createElement("p", null, "\u5DE5\u5177\u6216\u7EC4\u4EF6\u5B9A\u4E49\u5DF2\u66F4\u65B0 \xB7 ", changed.join("\u3001"), "\u3002\u70B9\u51FB\u300C\u5206\u6790\u300D\u66F4\u65B0\u8BF4\u660E\u3002"), removed.length > 0 && /* @__PURE__ */ import_react5.default.createElement("p", null, "\u5DF2\u79FB\u9664\u7684\u5DE5\u5177\uFF1A", removed.join("\u3001")), missing.length > 0 && /* @__PURE__ */ import_react5.default.createElement("button", { onClick: () => set({ ...form, deny: form.deny.filter((n) => !missing.includes(n)) }) }, "\u79FB\u9664\u5931\u6548\u9879 \xB7 ", missing.join("\u3001")), record?.added?.length > 0 && /* @__PURE__ */ import_react5.default.createElement("p", null, "\u65B0\u589E\u5DE5\u5177\uFF1A", record.added.join("\u3001")), /* @__PURE__ */ import_react5.default.createElement("div", null, [...groups].map(([k, items]) => /* @__PURE__ */ import_react5.default.createElement("section", { key: k }, /* @__PURE__ */ import_react5.default.createElement("h3", null, k), cards(items, true))), !groups.size && /* @__PURE__ */ import_react5.default.createElement("p", null, "\u6CA1\u6709\u5339\u914D\u7684\u5DE5\u5177")), /* @__PURE__ */ import_react5.default.createElement("div", { className: "head" }, /* @__PURE__ */ import_react5.default.createElement("h2", null, /* @__PURE__ */ import_react5.default.createElement("button", { className: "fold", "aria-expanded": parts, onClick: () => show(!parts) }, "\u6807\u51C6\u9884\u8BBE\u7EC4\u4EF6 \xB7 ", data.components.length))), parts && /* @__PURE__ */ import_react5.default.createElement(import_react5.default.Fragment, null, /* @__PURE__ */ import_react5.default.createElement("p", null, "\u7EC4\u4EF6\u53EA\u8BFB\u3002\u4F1A\u8BDD\u989D\u5916\u5DE5\u5177\u7531 DSH \u7BA1\u7406\u3002", data.extras.join("\u3001")), cards(data.components, false), /* @__PURE__ */ import_react5.default.createElement(
       "button",
       {
         onClick: async () => {
-          const result = await run("state", { model: data.model });
+          const result = await run("state");
           if (result) set({ ...form, signature: result.signature });
         }
       },
       "\u91CD\u65B0\u626B\u63CF"
     ))),
     /* @__PURE__ */ import_react5.default.createElement(Helper, { visible: assistant.open, models, data, deny: form.deny }),
-    /* @__PURE__ */ import_react5.default.createElement("footer", null, /* @__PURE__ */ import_react5.default.createElement("small", { role: error ? "alert" : "status" }, error || hint || "\u5206\u6790\u4EC5\u53D1\u9001\u540D\u79F0\u548C\u8BF4\u660E\uFF0C\u4F1A\u4F7F\u7528\u6240\u9009\u6A21\u578B\u989D\u5EA6\u3002\u4FDD\u5B58\u540E\u8BF7\u5728\u5361\u7247\u4E0A\u9A8C\u8BC1\u3002"), /* @__PURE__ */ import_react5.default.createElement("div", { className: "right" }, /* @__PURE__ */ import_react5.default.createElement("button", { disabled: busy, onClick: () => finish(false) }, "\u53D6\u6D88"), /* @__PURE__ */ import_react5.default.createElement(
+    /* @__PURE__ */ import_react5.default.createElement("footer", null, /* @__PURE__ */ import_react5.default.createElement("small", { role: error ? "alert" : "status" }, error || hint || "\u5206\u6790\u4F1A\u53D1\u9001\u5DE5\u5177\u53CA\u7EC4\u4EF6\u7684\u540D\u79F0\u548C\u8BF4\u660E\uFF0C\u4F1A\u4F7F\u7528 DSH \u8F85\u52A9\u6A21\u578B\u989D\u5EA6\u3002\u4FDD\u5B58\u540E\u8BF7\u5728\u5361\u7247\u4E0A\u9A8C\u8BC1\u3002"), /* @__PURE__ */ import_react5.default.createElement("div", { className: "right" }, /* @__PURE__ */ import_react5.default.createElement("button", { disabled: busy, onClick: () => finish(false) }, "\u53D6\u6D88"), /* @__PURE__ */ import_react5.default.createElement(
       "button",
       {
         id: "save",
@@ -928,18 +746,15 @@ function Editor({ data, record, run, notice, error, busy, close }) {
 // src/client.jsx
 function Panel() {
   const [data, set] = (0, import_react6.useState)(), [error, report] = (0, import_react6.useState)(""), [busy, lock] = (0, import_react6.useState)(false), [modal, notice] = (0, import_react6.useState)(null), [record, edit] = (0, import_react6.useState)(null), [live, step] = (0, import_react6.useState)({}), [fresh, flash] = (0, import_react6.useState)("");
-  const [test, choose] = (0, import_react6.useState)(null), [failed, fail] = (0, import_react6.useState)(false);
+  const [ready, confirmReady] = (0, import_react6.useState)(false), [status2, showStatus] = (0, import_react6.useState)(null);
   const running = (0, import_react6.useRef)(false);
   async function run(action, body = {}) {
     if (running.current) return;
-    if (action === "verify") {
-      if (!test)
-        return notice({
-          title: "\u8BF7\u9009\u62E9\u6D4B\u8BD5\u6A21\u578B",
-          message: "\u5728\u300C\u81EA\u5B9A\u4E49\u9884\u8BBE\u300D\u53F3\u4FA7\u5C55\u5F00\u300C\u6D4B\u8BD5\u300D\uFF0C\u9009\u62E9\u6A21\u578B\u5E76\u786E\u5B9A\u3002"
-        });
-      body = { ...body, test };
+    if (action === "verify" && !ready) {
+      showStatus({ prompt: true });
+      return;
     }
+    if (action === "ready") showStatus({ reading: true });
     running.current = true;
     lock(true);
     report("");
@@ -961,13 +776,16 @@ function Panel() {
       }, 400);
     }
     try {
-      const result = action === "model" ? await api("selectAnalysis", { model: body }) : await api(action, body);
-      if (checking && (result.serviceError || result.progress?.percent === 100)) fail(!!result.serviceError);
+      const result = await api(action, body);
       active = false;
       clearInterval(timer);
-      const next = ["state", "model"].includes(action) ? result : await api("state", {
-        model: action === "analyze" ? body.model : null
-      });
+      if (checking || action === "ready") {
+        const valid = !result.unconfigured && !result.readError;
+        confirmReady(valid);
+        showStatus(result);
+        if (action === "ready") return result;
+      }
+      const next = action === "state" ? result : await api("state");
       set(next);
       if (action === "draft") flash(result.id);
       if (result.needsCheck)
@@ -975,7 +793,9 @@ function Panel() {
           title: "\u9700\u8981\u91CD\u65B0\u9A8C\u8BC1",
           message: "\u5DE5\u5177\u6216\u6807\u51C6\u9884\u8BBE\u5DF2\u53D8\u5316\u3002\u9A8C\u8BC1\u901A\u8FC7\u540E\u624D\u80FD\u542F\u7528\u3002"
         });
-      if (result.duplicate)
+      if (result.duplicate && action === "analyze")
+        notice({ title: "\u8BE5\u6A21\u578B\u5DF2\u5B8C\u6210\u5206\u6790", message: "\u73B0\u6709\u8BF4\u660E\u5747\u53EF\u590D\u7528\u3002" });
+      else if (result.duplicate)
         notice({
           title: "\u65E0\u9700\u91CD\u590D\u9A8C\u8BC1",
           message: "\u9884\u8BBE\u5185\u5BB9\u3001\u5DE5\u5177\u73AF\u5883\u548C\u6D4B\u8BD5\u6A21\u578B\u5747\u672A\u53D8\u5316\uFF0C\u5DF2\u4FDD\u7559\u4E0A\u6B21\u7684\u6210\u529F\u7ED3\u679C\u3002"
@@ -1001,6 +821,9 @@ function Panel() {
           } catch {
           }
         } else mark(failure(message));
+      } else if (action === "ready") {
+        confirmReady(false);
+        showStatus({ readError: true, serviceError: "\u63D2\u4EF6\u63A5\u53E3\u5F02\u5E38\uFF0C\u8BF7\u91CD\u8BD5" });
       } else report(e.message || "\u63A5\u53E3\u5F02\u5E38");
     } finally {
       active = false;
@@ -1012,23 +835,14 @@ function Panel() {
   (0, import_react6.useEffect)(() => {
     run("state");
   }, []);
-  function open(r) {
+  async function open(r) {
+    const latest = await run("state");
+    if (!latest) return;
     flash("");
     report("");
-    edit(r);
+    edit(latest.records.find((item) => item.id === r.id) ?? r);
   }
-  return /* @__PURE__ */ import_react6.default.createElement("div", { className: "ps-root" }, /* @__PURE__ */ import_react6.default.createElement("style", null, styles_default), /* @__PURE__ */ import_react6.default.createElement("div", { className: "studioBoard" }, /* @__PURE__ */ import_react6.default.createElement(
-    TestPicker,
-    {
-      value: test,
-      failed,
-      busy,
-      save: (m) => {
-        choose(m);
-        fail(false);
-      }
-    }
-  ), !record && (error || data?.unavailable || Object.values(live).some((x) => x?.[0] === "wait")) && /* @__PURE__ */ import_react6.default.createElement("div", { role: "alert" }, error || data?.unavailable, /* @__PURE__ */ import_react6.default.createElement("button", { onClick: () => run("state") }, "\u91CD\u65B0\u8BFB\u53D6")), data && /* @__PURE__ */ import_react6.default.createElement("div", { id: "tiles" }, data.records.map((r) => /* @__PURE__ */ import_react6.default.createElement(
+  return /* @__PURE__ */ import_react6.default.createElement("div", { className: "ps-root" }, /* @__PURE__ */ import_react6.default.createElement("style", null, styles_default), /* @__PURE__ */ import_react6.default.createElement("div", { className: "studioBoard" }, /* @__PURE__ */ import_react6.default.createElement("div", { className: "testBar" }, /* @__PURE__ */ import_react6.default.createElement("b", null, "\u81EA\u5B9A\u4E49\u9884\u8BBE"), /* @__PURE__ */ import_react6.default.createElement("div", { className: "testArea" }, /* @__PURE__ */ import_react6.default.createElement(ModelHint, { status: status2 }), /* @__PURE__ */ import_react6.default.createElement("button", { className: "auxButton", disabled: busy, onClick: () => run("ready") }, "\u5C31\u7EEA"))), !record && (error || data?.unavailable || Object.values(live).some((x) => x?.[0] === "wait")) && /* @__PURE__ */ import_react6.default.createElement("div", { role: "alert" }, error || data?.unavailable, /* @__PURE__ */ import_react6.default.createElement("button", { onClick: () => run("state") }, "\u91CD\u65B0\u8BFB\u53D6")), data && /* @__PURE__ */ import_react6.default.createElement("div", { id: "tiles" }, data.records.map((r) => /* @__PURE__ */ import_react6.default.createElement(
     Tile,
     {
       key: r.id,
@@ -1059,12 +873,6 @@ function Panel() {
       ...{ data, record, error, busy, run, notice },
       close: () => {
         report("");
-        set((d) => ({
-          ...d,
-          model: null,
-          tools: d.tools.map((t) => ({ ...t, note: void 0 })),
-          components: d.components.map((t) => ({ ...t, note: void 0 }))
-        }));
         edit(null);
       }
     }

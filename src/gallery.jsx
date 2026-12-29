@@ -112,6 +112,7 @@ export function Tile({ r, data, edit, run, notice, busy, override, fresh }) {
               node >= i && (
                 <span
                   key={t}
+                  data-end={i === stages.length - 1 ? true : undefined}
                   className={'pin reached ' + (node === i ? 'stop' : '')}
                   style={{ left: x + '%' }}
                 >

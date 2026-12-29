@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-export async function check(page, api, assistantRequests) {
+export async function check(page, api, assistantRequests, setFailure) {
   const click = (text) => page.getByText(text, { exact: true }).first().click()
   if (await page.getByText('继续', { exact: true }).count()) await click('继续')
   await page.waitForTimeout(650)
@@ -32,9 +32,30 @@ export async function check(page, api, assistantRequests) {
     }
     await snap('editor')
     await l('.role').click()
+    const roleText = l('.split textarea')
+    await roleText.fill('较长的角色说明\n'.repeat(16))
+    await page.waitForTimeout(320)
+    const [contentHeight, visibleHeight] = await roleText.evaluate((t) => [t.scrollHeight, t.clientHeight])
+    assert(contentHeight <= visibleHeight + 1 && visibleHeight > 300)
     await l('textarea').fill('这是验证样本')
+    assert((await roleText.boundingBox()).height < 150)
+    await l('article').evaluate((a) => (a.scrollTop = 0))
+    await l('.sample .anchor').click()
+    await page.locator('.sampleMenu button').nth(1).click()
+    await page.waitForTimeout(380)
+    await snap('samples')
+    assert((await l('.sample .anchor').boundingBox()).y >= (await l('article').boundingBox()).y)
+    assert(await l('.split pre').textContent())
+    assert.equal(await l('textarea').inputValue(), '这是验证样本')
+    assert(
+      Math.abs((await l('.split pre').boundingBox()).width - (await l('textarea').boundingBox()).width) < 1,
+    )
+    await l('.sample .anchor').click()
+    await l('.sampleMenu button').click()
+    assert.equal(await l('.split pre').count(), 0)
+    assert.equal(await l('textarea').inputValue(), '这是验证样本')
     await l('.role').click()
-    for (const selector of ['.search', '.analyze']) {
+    for (const selector of ['.search']) {
       const pill = l(selector)
       const expanded = () => pill.evaluate((el) => el.classList.contains('expanded'))
       await pill.hover()
@@ -58,32 +79,8 @@ export async function check(page, api, assistantRequests) {
     await page.getByRole('switch', { name: 'write', exact: true }).click()
     await l('input[type=search]').fill('')
     await l('.analyze').hover()
-    await page.waitForTimeout(400)
-    await l('.model').click()
-    await page.waitForTimeout(240)
-    await snap('menu')
-    const rows = await l('.choices')
-      .locator('[role=option]')
-      .evaluateAll((buttons) =>
-        buttons.map((b) => [b.offsetHeight, b.lastElementChild.scrollWidth > b.lastElementChild.clientWidth]),
-      )
-    assert.ok(rows.length >= 7 && rows.every(([h]) => h === 52), JSON.stringify(rows))
-    assert.ok(rows.some(([, truncated]) => truncated))
-    const rect = await l('.analyze').boundingBox(),
-      float = await l('.choices').boundingBox()
-    assert.ok(
-      Math.abs(rect.x - float.x) < 1 && Math.abs(rect.width - float.width) < 1,
-      '模型面板没有与胶囊对齐',
-    )
-    await page.mouse.move(rect.x + 12, rect.y + rect.height + 3)
-    await page.waitForTimeout(280)
-    assert.ok(await l('.choices').isVisible())
-    await l('[role=option]').click()
-    await l('.analyze>button').click()
-    await page.waitForFunction(() =>
-      document.querySelector('.ps-root footer small')?.textContent.includes('已更新'),
-    )
-    await l('.analyze>button').click()
+    assert.equal(await l('.analyze').textContent(), '分析')
+    await l('.analyze').click()
     await click('知道了')
     const scrollToTools = async () => {
       await l('article').evaluate((a) => {
@@ -141,25 +138,19 @@ export async function check(page, api, assistantRequests) {
     await l('.helper[inert]').waitFor({ state: 'attached' })
     assert(await modal.isVisible())
     console.log('Assistant passed')
-    const bottom = page.locator('.ps-root .analyze').last()
-    await bottom.evaluate((el) => el.scrollIntoView({ block: 'end' }))
-    await bottom.hover()
-    await page.waitForTimeout(390)
-    await bottom.locator('.model').click()
-    await page.waitForTimeout(260)
-    const panel = await l('.choices').boundingBox(),
-      anchor = await bottom.boundingBox()
-    assert.ok(
-      panel.y + panel.height <= anchor.y + 1 || panel.y >= anchor.y + anchor.height - 1,
-      JSON.stringify({ panel, anchor }),
-    )
-    assert.ok(panel.y >= 0 && panel.y + panel.height <= page.viewportSize().height)
-    await l('[role=option]').click()
+    assert.equal(await page.locator('.ps-root .analyze').count(), 1)
+    const fold = l('.fold')
+    assert.equal(await fold.getAttribute('aria-expanded'), 'false')
+    await fold.click()
+    const notes = page.locator('.ps-root article > .grid .card p')
+    assert((await notes.count()) > 0)
+    assert((await notes.allTextContents()).every((v) => v === '测试说明'))
+    await fold.click()
     await l('#save').click()
     await modal.waitFor({ state: 'hidden' })
     await l('#tiles .preset + #add').waitFor()
     await l('#add').click()
-    assert.equal(await l('.analyze>button').getAttribute('aria-disabled'), 'true')
+    assert.equal(await l('.analyze').textContent(), '分析')
     await scrollToTools()
     await l('.helpToggle').click()
     await click('想了解哪个工具？')
@@ -172,41 +163,60 @@ export async function check(page, api, assistantRequests) {
     await l('.helpToggle').click()
     assert.equal(await draft.inputValue(), '')
     await l('.helpToggle').click()
+    assert.equal((await api('samples')).find((i) => i.name === '新建测试').text, '这是验证样本')
     await l('#name').fill('第二张')
     await l('#save').click()
     await modal.waitFor({ state: 'hidden' })
+    await l('.testBar .auxButton').click()
+    await click('读取成功，可执行预设验证。')
+    const endpoint = '**/api/preset-studio'
+    const removedTool = async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      if (json.records?.[1]) {
+        json.records[1].baseline = ['removed_tool']
+        json.records[1].review = null
+      }
+      await route.fulfill({ response, json })
+    }
+    await page.route(endpoint, removedTool)
+    await page.reload()
+    await page.waitForTimeout(750)
+    if (!(await l('#tiles').isVisible())) {
+      if (!(await page.getByText('预设管理器', { exact: true }).first().isVisible())) await click('插件')
+      await click('预设管理器')
+    }
+    await l('.verify').waitFor()
+    await page.unroute(endpoint, removedTool)
+    await l('.pin.stop').hover()
+    const tip = l('.pin.stop em')
+    assert.equal(await tip.textContent(), '工具扫描')
+    assert(await tip.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await snap('tooltip')
     await l('.verify').click()
-    await click('知道了')
-    await l('.testPanel').hover()
-    await page.waitForTimeout(370)
-    await l('.testSegment button:first-child').click()
-    await page.locator('.testBridge button').nth(1).click()
-    await page.locator('.testBridge button').nth(1).click()
-    await l('.testSegment button:last-child').click()
+    await click('请先点击「就绪」读取辅助模型设置。')
+    await l('.testBar .auxButton').click()
+    await click('读取成功，可执行预设验证。')
+    setFailure(true)
     await l('.verify').click()
     await l('.badTest').waitFor({ timeout: 35000 })
-    await snap('failed')
-    assert.equal(await l('.testHint span').textContent(), '在线模型不可用')
+    assert.match(await l('.badTest').innerText(), /HTTP 401/)
     assert.equal((await api('state')).records[0].loaded, false)
-    await l('.testPanel').hover()
-    await page.waitForTimeout(370)
-    await l('.testSegment button:first-child').click()
-    await l('.testBridge button').click()
-    await l('.testBridge button').waitFor()
-    await page.waitForTimeout(300)
-    await snap('picker')
-    await l('.testBridge button').click()
-    await l('.testSegment button:last-child').click()
+    setFailure(false)
     await l('.verify').click()
     await l('[data-kind=running]').waitFor()
+
     await l('[data-kind=ok]').waitFor({ timeout: 25000 })
     await snap('home')
-    assert.equal(await l('.testSegment button:last-child').textContent(), '就绪')
+    assert.equal(await l('.testBar .auxButton').textContent(), '就绪')
+    await page.setViewportSize({ width: 1560, height: 900 })
     assert.ok((await l('#tiles').boundingBox()).height >= 622)
-    assert.equal(
-      await l('#tiles').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length),
-      3,
-    )
+    const { columns, width } = await l('#tiles').evaluate((el) => ({
+      columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+      width: el.getBoundingClientRect().width,
+    }))
+    assert.equal(columns, width <= 516 ? 1 : width <= 736 ? 2 : 3)
+    console.log('Responsive grid', width, columns)
     assert.equal(await l('.openTile b').textContent(), '新建测试')
     await l('.verify').click()
     await click('知道了')
@@ -237,11 +247,14 @@ export async function check(page, api, assistantRequests) {
       await page.waitForFunction((n) => document.querySelectorAll('.ps-root .preset').length === n, 1 - i)
     }
     await page.setViewportSize({ width: 1160, height: 820 })
-    await page.getByText('插件', { exact: true }).last().click()
-    await l('#tiles').waitFor({ state: 'hidden' })
-    await click('预设管理器')
+    await page.reload()
+    await page.waitForTimeout(750)
+    if (!(await l('#tiles').isVisible())) {
+      if (!(await page.getByText('预设管理器', { exact: true }).first().isVisible())) await click('插件')
+      await click('预设管理器')
+    }
     await l('#add').waitFor()
-    assert.equal(await l('.testSegment button:last-child').textContent(), '测试')
+    assert.equal(await l('.testBar .auxButton').textContent(), '就绪')
     console.log('UI passed')
   } catch (e) {
     await snap('error')

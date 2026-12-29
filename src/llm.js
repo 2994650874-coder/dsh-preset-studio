@@ -27,6 +27,21 @@ export async function models(llm) {
     )
   ).flat()
 }
+export function serviceMessage(e) {
+  const code =
+    [e?.status, e?.statusCode, e?.response?.status, e?.code, e?.error?.status, e?.cause?.status].find((v) =>
+      /^[45][0-9]{2}$/.test(String(v)),
+    ) ?? String(e?.message ?? e ?? '').match(/^(?:HTTP(?: error)?[: ]+)?([45][0-9]{2})(?:[ :]|$)/i)?.[1]
+  if (code)
+    return (
+      'HTTP ' +
+      code +
+      ({ 401: ' · 身份验证失败', 403: ' · 访问被拒绝', 429: ' · 请求过于频繁', 503: ' · 服务不可用' }[code] ||
+        '')
+    )
+  if (/timeout|timed out|超时/i.test(e?.name + ' ' + e?.message)) return '请求超时，请稍后重试'
+  return '请求失败，请检查模型服务'
+}
 export async function complete(
   llm,
   selection,
@@ -56,7 +71,10 @@ export async function complete(
   })) {
     if (chunk.type === 'text-delta') out += chunk.text
     else if (!out && chunk.type === 'block-end' && chunk.block?.type === 'text') out = chunk.block.text
-    if (chunk.type === 'error' || chunk.reason?.kind === 'error') throw Error('模型请求失败，请检查模型')
+    if (chunk.type === 'error' || chunk.reason?.kind === 'error')
+      throw new Error(serviceMessage(chunk.reason?.failure ?? chunk.error ?? chunk.reason?.error ?? chunk), {
+        cause: chunk.reason?.failure ?? chunk.error ?? chunk.reason?.error,
+      })
   }
   signal.throwIfAborted()
   if (!out.trim()) throw Error('模型未返回文本，请重试')

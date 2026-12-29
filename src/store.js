@@ -8,10 +8,10 @@ export async function openStore(
 ) {
   const path = join(root, 'settings.json')
   await mkdir(root, { recursive: true })
-  let state = { records: [], notes: {}, model: null }
+  let state = { records: [], notes: {} }
   try {
     state = JSON.parse(await readFile(path, 'utf8'))
-    state.model = null
+    delete state.model
     if (!Array.isArray(state.records) || !state.notes) throw Error('配置损坏，已停止读取')
   } catch (e) {
     if (e.code !== 'ENOENT') throw e

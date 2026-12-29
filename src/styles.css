@@ -210,7 +210,7 @@
     overflow: hidden;
     padding: 0 1px;
   }
-  .role[aria-expanded='true'] + .rolePanel {
+  .rolePanel[aria-hidden='false'] {
     grid-template-rows: 1fr;
     opacity: 1;
     transition:
@@ -283,59 +283,6 @@
     padding-right: 9px;
     transition: opacity 110ms ease 62ms;
   }
-  .analyze {
-    width: 52px;
-    justify-content: flex-end;
-  }
-  .analyze.expanded {
-    width: 159px;
-  }
-  .model {
-    position: relative;
-    flex: none;
-    width: 107px;
-    display: flex;
-    align-items: center;
-    height: 21px;
-    padding: 0 11px 0 12px;
-    gap: 7px;
-    border-right: var(--line);
-    opacity: 0;
-    visibility: hidden;
-    transition:
-      opacity 70ms ease,
-      visibility 0s 70ms;
-  }
-  .model span {
-    user-select: none;
-    flex: 1;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font:
-      13px 'Segoe UI',
-      sans-serif;
-  }
-  .model:after {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border: solid currentColor;
-    border-width: 0 1px 1px 0;
-    transform: translateY(-2px) rotate(45deg);
-  }
-
-  .analyze .model {
-    cursor: pointer;
-    text-align: left;
-  }
-  .analyze .model:focus-visible {
-    outline: none;
-    color: var(--brand);
-  }
-  .analyze:has(.model:focus-visible) {
-    box-shadow: 0 0 0 2px #ac72383d;
-  }
   .choices {
     scrollbar-width: thin;
     position: fixed;
@@ -387,18 +334,6 @@
     right: 6px;
     content: '✓';
     color: var(--brand);
-  }
-  .expanded .model {
-    opacity: 1;
-    visibility: visible;
-    transition: opacity 114ms ease 68ms;
-  }
-  .analyze > button {
-    width: 50px;
-    padding: 0;
-  }
-  .expanded.analyze > button {
-    border-radius: 0 22px 22px 0;
   }
   .pill button:focus-visible {
     outline-offset: -3px;
@@ -489,11 +424,6 @@
     * {
       transition: none !important;
     }
-  }
-
-  .analyze > button[aria-disabled='true'] {
-    opacity: 0.52;
-    cursor: default;
   }
 
   dialog {
@@ -753,6 +683,9 @@
     display: none;
     position: absolute;
     bottom: 27px;
+    width: max-content;
+    left: 50%;
+    transform: translateX(-50%);
     font:
       12px/1.5 'Microsoft YaHei UI',
       sans-serif;
@@ -766,11 +699,14 @@
   .pin:hover em {
     display: block;
   }
-  .pin:last-child em {
-    right: -12px;
-  }
-  .pin:nth-child(2) em {
+  .pin:first-of-type em {
     left: -12px;
+    transform: none;
+  }
+  .pin[data-end] em {
+    left: auto;
+    right: -12px;
+    transform: none;
   }
 
   #tiles .actions button:disabled {
@@ -923,8 +859,7 @@
       opacity 120ms,
       transform 160ms;
   }
-  .testHint span,
-  .testSegment span {
+  .testHint span {
     display: block;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -933,91 +868,32 @@
   .testHint span + span {
     margin-top: 2px;
   }
-  .wide .testHint {
-    opacity: 0;
-    transform: translateX(-10px);
-    pointer-events: none;
-  }
-  .testPanel {
-    position: relative;
+
+  .auxButton {
+    width: 52px;
+    height: 33px;
     flex: none;
-    width: 52px;
-    height: 33px;
-  }
-  .testSegment {
-    display: flex;
-    align-items: center;
-    position: absolute;
-    right: 0;
-    width: 52px;
-    height: 33px;
+    padding: 0;
     border: var(--line);
-    border-radius: 22px !important;
-    background: var(--paper);
-    overflow: hidden;
-    transition: width 168ms cubic-bezier(0.36, 0, 0.2, 1);
+    border-radius: 22px;
+    transition: background-color 120ms;
   }
-  .wide .testSegment {
-    width: min(282px, 100cqw);
-    transition: width 235ms cubic-bezier(0.25, 0.06, 0.19, 1.035);
+  .auxButton:hover:not(:disabled) {
+    background: color-mix(in srgb, currentColor 5%, transparent);
   }
-  .testSegment button {
-    padding: 0 9px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    white-space: nowrap;
-    gap: 8px;
-    height: 20px;
-    border-radius: 0;
-    background: none;
+  .testHint.badTest {
+    color: var(--danger, #ba3925);
   }
-  .testSegment button:last-child {
-    flex: none;
-    width: 50px;
-    margin-left: auto;
+  @media (prefers-reduced-motion: no-preference) {
+    .testHint {
+      animation: studio-hint 180ms cubic-bezier(0.25, 0.06, 0.19, 1);
+    }
   }
-  .testSegment button:not(:last-child) {
-    border-right: var(--line);
-    animation: menu-in 180ms ease-out;
-    flex: 1;
-  }
-  .testSegment button:first-child:not(:last-child) {
-    flex: none;
-    width: 75px;
-  }
-  .testSegment button:not(:last-child):after {
-    content: '';
-    width: 6px;
-    height: 6px;
-    flex: none;
-    border: solid currentColor;
-    border-width: 0 1px 1px 0;
-    transform: translateY(-2px) rotate(45deg);
-  }
-  .testSegment button[aria-disabled='true'] {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .badTest {
-    color: var(--dsw-alias-danger, #bd392b);
-  }
-  .testBridge {
-    position: absolute;
-    right: 0;
-    top: 100%;
-    padding-top: 6px;
-    width: min(282px, 100cqw);
-  }
-  .testBridge .choices {
-    position: static;
-    width: 100%;
-    max-height: min(320px, 48vh);
-  }
-  .testBridge small {
-    display: block;
-    padding: 8px;
-    color: var(--sub);
+  @keyframes studio-hint {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
   }
   @container (max-width:736px) {
     #tiles {
@@ -1027,11 +903,6 @@
   @container (max-width:516px) {
     #tiles {
       grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  @container (max-width:380px) {
-    .testBar:has(.wide) > b {
-      visibility: hidden;
     }
   }
   dialog {
@@ -1120,7 +991,7 @@
     }
   }
   #save:disabled,
-  .analyze > button:disabled {
+  .auxButton:disabled {
     opacity: 0.5;
   }
   #tiles .preset[data-kind='wait'] {
@@ -1134,5 +1005,149 @@
     footer {
       flex-wrap: wrap;
     }
+  }
+  .roleBar {
+    position: relative;
+  }
+  .sampleMenu small {
+    display: block;
+    padding: 8px;
+  }
+  .sample {
+    position: absolute;
+    right: 72px;
+    top: 10px;
+    z-index: 3;
+  }
+  .sample .anchor {
+    border: var(--line);
+    border-radius: 20px;
+    padding: 4px 11px;
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+  }
+  .sample .anchor span {
+    white-space: pre;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: max-width 0.235s cubic-bezier(0.25, 0.06, 0.19, 1.035);
+    color: var(--sub);
+  }
+  .sample .anchor span:before {
+    content: ' ';
+  }
+  .sample.expanded span {
+    max-width: 125px;
+  }
+  .sample .anchor i {
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1px 1px 0;
+    transform: translateY(-2px) rotate(45deg);
+    margin-left: 9px;
+  }
+  .sample .sampleMenu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 180px;
+    background: var(--paper);
+    padding: 5px;
+    border: var(--line);
+    border-radius: 11px;
+    box-shadow: 0 6px 20px #3925101c;
+    max-height: 35vh;
+    overflow: auto;
+    animation: studio-sample-in 0.2s ease;
+  }
+  .sample .sampleMenu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sampleMenu em {
+    float: right;
+    color: var(--brand);
+  }
+  .identity .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);
+    height: 100px;
+    gap: 0;
+    margin-bottom: 16px;
+    transition:
+      height 0.26s,
+      grid-template-columns 0.26s,
+      gap 0.26s;
+    transition-timing-function: cubic-bezier(0.25, 0.06, 0.19, 1.035);
+  }
+  @supports (field-sizing: content) {
+    .identity .split:not(.dual) {
+      height: auto;
+    }
+    .identity .split:not(.dual) textarea {
+      field-sizing: content;
+      height: auto;
+      min-height: 100px;
+      overscroll-behavior: auto;
+    }
+  }
+  .identity .split.dual {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    height: clamp(250px, 57dvh, 800px);
+    gap: 16px;
+  }
+  .split textarea,
+  .split pre {
+    font: inherit;
+    line-height: 1.8;
+    margin: 0;
+    min-width: 0;
+    min-height: 0;
+    resize: none;
+    height: 100%;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    scrollbar-width: thin;
+    scrollbar-color: var(--edge) transparent;
+    overscroll-behavior: contain;
+    padding: 12px 14px;
+    tab-size: 4;
+  }
+  .split pre {
+    border-radius: 7px;
+    background: color-mix(in srgb, currentColor 4%, transparent);
+    user-select: text;
+    animation: studio-sample-in 0.24s ease;
+  }
+  @keyframes studio-sample-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  @media (max-width: 620px) {
+    .identity .split.dual {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: 1fr 1fr;
+      height: 65dvh;
+    }
+    .sample span {
+      max-width: 80px !important;
+    }
+  }
+  .editor article {
+    overflow-anchor: none;
+  }
+  .split pre {
+    color: var(--dsw-alias-label-primary);
+    font-family: inherit;
   }
 }

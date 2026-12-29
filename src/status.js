@@ -16,7 +16,7 @@ export function failure(message = '', stage = -1) {
   if (/ENOSPC/.test(message)) return fail(3, '保存失败 · 磁盘空间不足。', '释放空间后重试。')
   if (/EACCES|EPERM|EROFS/.test(message))
     return fail(stage === 2 ? 2 : 3, '无法访问本机文件。', '检查目录权限后重试。')
-  if (message.includes('CHECK_OK')) return fail(2, '无头测试 · 回复不符合要求。', '请更换测试模型后重试。')
+  if (message.includes('CHECK_OK')) return fail(2, '无头测试 · 回复不符合要求。', '请检查 DSH 辅助模型后重试。')
   if (stage === 2)
     return fail(
       2,

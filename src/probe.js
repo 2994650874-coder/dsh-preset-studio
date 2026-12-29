@@ -39,15 +39,15 @@ export async function probe(p, report = () => {}, respond) {
           const text = await Promise.race([
             respond(signal),
             new Promise((_, reject) =>
-              signal.addEventListener('abort', () => reject(Error()), {
+              signal.addEventListener('abort', () => reject(signal.reason), {
                 once: true,
               }),
             ),
           ])
           if (typeof text !== 'string' || !text.trim()) throw Error()
           if (text.trim() !== 'CHECK_OK') modelError = '模型未按要求回复 CHECK_OK，请更换模型后重试'
-        } catch {
-          modelError = '测试模型不可用'
+        } catch (cause) {
+          modelError = new Error('测试模型不可用', { cause: signal.aborted ? signal.reason : cause })
         }
       })()
       await reply
@@ -179,7 +179,7 @@ export async function probe(p, report = () => {}, respond) {
       ['--expose-internals', cli, 'headless', '--json', 'Respond CHECK_OK'],
       options,
     )
-    if (modelError) throw Error(modelError)
+    if (modelError) throw typeof modelError === 'string' ? Error(modelError) : modelError
     if (respond && !reply) throw Error('无头请求未到达测试模型')
     report(65, '检查实际工具和角色说明')
     const final = stdout

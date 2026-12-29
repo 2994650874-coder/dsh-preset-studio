@@ -1,6 +1,7 @@
+import { SamplePicker } from './sample-picker.jsx'
 import { Helper, useAssistant } from './helper.jsx'
 import React, { useRef, useState, useEffect } from 'react'
-import { Analyze, Search } from './controls.jsx'
+import { ModelHint, Search } from './controls.jsx'
 import { api, purpose } from './api.js'
 function motion(d, reverse) {
   const current = d.getAnimations().find((a) => a.id === 'studio' && a.playState === 'running')
@@ -25,6 +26,7 @@ export function Editor({ data, record, run, notice, error, busy, close }) {
   const dialog = useRef(),
     area = useRef(),
     closing = useRef(false)
+  const [sample, choose] = useState(null)
   const assistant = useAssistant(dialog)
   const [form, set] = useState(() => ({
     ...(record?.draft || record?.active || { name: '', prompt: '', deny: [] }),
@@ -56,39 +58,18 @@ export function Editor({ data, record, run, notice, error, busy, close }) {
       close()
     }
   }
-  const changed = data.tools.filter((t) => t.changed).map((t) => t.name)
+  const changed = [...data.tools, ...data.components].filter((t) => t.changed).map((t) => t.name)
   const missing = form.deny.filter((n) => !data.tools.some((t) => t.name === n))
   const removed = record?.baseline?.filter((n) => !data.tools.some((t) => t.name === n)) || []
-  function analyze(scope) {
-    const items = data[scope],
-      type = scope === 'tools' ? '工具' : '组件',
-      count = items.filter((t) => !t.note).length
-    if (!count)
-      return notice({
-        title: '该模型已完成分析',
-        message:
-          '当前' +
-          type +
-          '已由 ' +
-          data.model.label +
-          ' 分析过。如需重新分析，请选择其他模型后再次点击「分析」。',
-      })
-    if (scope === 'components') show(true)
-    say('正在分析 ' + count + ' 项' + type + '…')
-    run('analyze', { scope, all: true, model: data.model }).then((ok) =>
-      say(ok ? '已更新' + type + '说明。' : ''),
-    )
+  const [analysisStatus, updateStatus] = useState(null)
+  async function analyze() {
+    updateStatus({ reading: true })
+    say('正在核对工具和标准预设组件的已有说明…')
+    const result = await run('analyze')
+    const failed = result?.unconfigured || result?.serviceError
+    updateStatus(failed ? result : null)
+    say(result && !failed && !result.duplicate ? '已更新工具和标准预设组件说明。' : '')
   }
-  const actions = (scope) => (
-    <Analyze
-      {...{ models, busy, model: data.model }}
-      select={(m) => {
-        say('')
-        run('model', m)
-      }}
-      analyze={() => analyze(scope)}
-    />
-  )
   const groups = new Map()
   for (const t of data.tools) {
     const k = purpose(t.name) === '其他' ? t.note?.group || '其他' : purpose(t.name)
@@ -171,30 +152,40 @@ export function Editor({ data, record, run, notice, error, busy, close }) {
               onChange={(e) => set({ ...form, name: e.target.value })}
             />
           </label>
-          <button
-            className="role"
-            aria-expanded={role}
-            onClick={() => {
-              expand(!role)
-              if (!role) requestAnimationFrame(() => area.current?.focus({ preventScroll: true }))
-            }}
-          >
-            <b>角色说明</b>
-            <span>{!role && (form.prompt.trim() || '继承标准模式')}</span>
-            <em>{role ? '收起' : '编辑'}</em>
-          </button>
+          <div className="roleBar">
+            <button
+              className="role"
+              aria-expanded={role}
+              onClick={() => {
+                expand(!role)
+                if (!role) requestAnimationFrame(() => area.current?.focus({ preventScroll: true }))
+              }}
+            >
+              <b>角色说明</b>
+              <span>{!role && (form.prompt.trim() || '继承标准模式')}</span>
+              <em>{role ? '收起' : '编辑'}</em>
+            </button>
+            {role && <SamplePicker value={sample} choose={choose} />}
+          </div>
           <div className="rolePanel" aria-hidden={!role}>
             <div>
-              <textarea
-                aria-label="角色说明"
-                ref={area}
-                disabled={!role}
-                rows={4}
-                maxLength={4000}
-                placeholder="描述角色和工作方式，留空继承标准模式。"
-                value={form.prompt}
-                onChange={(e) => set({ ...form, prompt: e.target.value })}
-              />
+              <div className={sample ? 'split dual' : 'split'}>
+                <textarea
+                  aria-label="角色说明"
+                  ref={area}
+                  disabled={!role}
+                  rows={4}
+                  maxLength={4000}
+                  placeholder="描述角色和工作方式，留空继承标准模式。"
+                  value={form.prompt}
+                  onChange={(e) => set({ ...form, prompt: e.target.value })}
+                />
+                {sample && (
+                  <pre key={sample.id} aria-label="样本原文" tabIndex={role ? 0 : -1}>
+                    {sample.text || '没有可读取的角色说明。'}
+                  </pre>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -202,10 +193,13 @@ export function Editor({ data, record, run, notice, error, busy, close }) {
           <h2>工具 · 已关闭 {form.deny.length} 个</h2>
           <div className="right">
             <Search query={query} change={search} />
-            {actions('tools')}
+            <ModelHint status={analysisStatus} />
+            <button className="auxButton analyze" disabled={busy} onClick={analyze}>
+              分析
+            </button>
           </div>
         </div>
-        {changed.length > 0 && <p>工具定义已更新 · {changed.join('、')}。点击「分析」更新说明。</p>}
+        {changed.length > 0 && <p>工具或组件定义已更新 · {changed.join('、')}。点击「分析」更新说明。</p>}
         {removed.length > 0 && <p>已移除的工具：{removed.join('、')}</p>}
         {missing.length > 0 && (
           <button onClick={() => set({ ...form, deny: form.deny.filter((n) => !missing.includes(n)) })}>
@@ -228,7 +222,6 @@ export function Editor({ data, record, run, notice, error, busy, close }) {
               标准预设组件 · {data.components.length}
             </button>
           </h2>
-          {actions('components')}
         </div>
         {parts && (
           <>
@@ -236,7 +229,7 @@ export function Editor({ data, record, run, notice, error, busy, close }) {
             {cards(data.components, false)}
             <button
               onClick={async () => {
-                const result = await run('state', { model: data.model })
+                const result = await run('state')
                 if (result) set({ ...form, signature: result.signature })
               }}
             >
@@ -248,7 +241,9 @@ export function Editor({ data, record, run, notice, error, busy, close }) {
       <Helper visible={assistant.open} models={models} data={data} deny={form.deny} />
       <footer>
         <small role={error ? 'alert' : 'status'}>
-          {error || hint || '分析仅发送名称和说明，会使用所选模型额度。保存后请在卡片上验证。'}
+          {error ||
+            hint ||
+            '分析会发送工具及组件的名称和说明，会使用 DSH 辅助模型额度。保存后请在卡片上验证。'}
         </small>
         <div className="right">
           <button disabled={busy} onClick={() => finish(false)}>

@@ -1,4 +1,4 @@
-import { TestPicker } from './test-picker.jsx'
+import { ModelHint } from './controls.jsx'
 import React, { useEffect, useState, useRef } from 'react'
 import styles from './styles.css'
 import { api } from './api.js'
@@ -13,19 +13,16 @@ function Panel() {
     [record, edit] = useState(null),
     [live, step] = useState({}),
     [fresh, flash] = useState('')
-  const [test, choose] = useState(null),
-    [failed, fail] = useState(false)
+  const [ready, confirmReady] = useState(false),
+    [status, showStatus] = useState(null)
   const running = useRef(false)
   async function run(action, body = {}) {
     if (running.current) return
-    if (action === 'verify') {
-      if (!test)
-        return notice({
-          title: '请选择测试模型',
-          message: '在「自定义预设」右侧展开「测试」，选择模型并确定。',
-        })
-      body = { ...body, test }
+    if (action === 'verify' && !ready) {
+      showStatus({ prompt: true })
+      return
     }
+    if (action === 'ready') showStatus({ reading: true })
     running.current = true
     lock(true)
     report('')
@@ -50,16 +47,16 @@ function Panel() {
       }, 400)
     }
     try {
-      const result =
-        action === 'model' ? await api('selectAnalysis', { model: body }) : await api(action, body)
-      if (checking && (result.serviceError || result.progress?.percent === 100)) fail(!!result.serviceError)
+      const result = await api(action, body)
       active = false
       clearInterval(timer)
-      const next = ['state', 'model'].includes(action)
-        ? result
-        : await api('state', {
-            model: action === 'analyze' ? body.model : null,
-          })
+      if (checking || action === 'ready') {
+        const valid = !result.unconfigured && !result.readError
+        confirmReady(valid)
+        showStatus(result)
+        if (action === 'ready') return result
+      }
+      const next = action === 'state' ? result : await api('state')
       set(next)
       if (action === 'draft') flash(result.id)
       if (result.needsCheck)
@@ -67,7 +64,9 @@ function Panel() {
           title: '需要重新验证',
           message: '工具或标准预设已变化。验证通过后才能启用。',
         })
-      if (result.duplicate)
+      if (result.duplicate && action === 'analyze')
+        notice({ title: '该模型已完成分析', message: '现有说明均可复用。' })
+      else if (result.duplicate)
         notice({
           title: '无需重复验证',
           message: '预设内容、工具环境和测试模型均未变化，已保留上次的成功结果。',
@@ -92,6 +91,9 @@ function Panel() {
               mark(null)
           } catch {}
         } else mark(failure(message))
+      } else if (action === 'ready') {
+        confirmReady(false)
+        showStatus({ readError: true, serviceError: '插件接口异常，请重试' })
       } else report(e.message || '接口异常')
     } finally {
       active = false
@@ -103,24 +105,26 @@ function Panel() {
   useEffect(() => {
     run('state')
   }, [])
-  function open(r) {
+  async function open(r) {
+    const latest = await run('state')
+    if (!latest) return
     flash('')
     report('')
-    edit(r)
+    edit(latest.records.find((item) => item.id === r.id) ?? r)
   }
   return (
     <div className="ps-root">
       <style>{styles}</style>
       <div className="studioBoard">
-        <TestPicker
-          value={test}
-          failed={failed}
-          busy={busy}
-          save={(m) => {
-            choose(m)
-            fail(false)
-          }}
-        />
+        <div className="testBar">
+          <b>自定义预设</b>
+          <div className="testArea">
+            <ModelHint status={status} />
+            <button className="auxButton" disabled={busy} onClick={() => run('ready')}>
+              就绪
+            </button>
+          </div>
+        </div>
         {!record && (error || data?.unavailable || Object.values(live).some((x) => x?.[0] === 'wait')) && (
           <div role="alert">
             {error || data?.unavailable}
@@ -164,12 +168,6 @@ function Panel() {
           {...{ data, record, error, busy, run, notice }}
           close={() => {
             report('')
-            set((d) => ({
-              ...d,
-              model: null,
-              tools: d.tools.map((t) => ({ ...t, note: undefined })),
-              components: d.components.map((t) => ({ ...t, note: undefined })),
-            }))
             edit(null)
           }}
         />

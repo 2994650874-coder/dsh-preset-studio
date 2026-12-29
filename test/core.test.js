@@ -81,7 +81,7 @@ test('failed probe, failed registration and stale scan preserve approved preset'
       resolve: () => true,
     },
   }
-  const api = await createManager(ctx, await openStore(root), async (p) => {
+  const api = await withModel(ctx, await openStore(root), async (p) => {
     if (p.name === 'fail') throw Error('probe')
     return { count: 1, checked: [] }
   })
@@ -92,11 +92,9 @@ test('failed probe, failed registration and stale scan preserve approved preset'
   }
   const { id } = await api('verify', {
     ...input,
-    test: { source: 'local', provider: 'mock', model: 'mock' },
   })
   for (const name of ['fail', 'bad']) {
     const r = await api('verify', {
-      test: { source: 'local', provider: 'mock', model: 'mock' },
       ...input,
       name,
       id,
@@ -109,7 +107,6 @@ test('failed probe, failed registration and stale scan preserve approved preset'
   }
   await assert.rejects(
     api('verify', {
-      test: { source: 'local', provider: 'mock', model: 'mock' },
       ...input,
       id,
       signature: 'stale',
@@ -150,7 +147,7 @@ test('停用跨重启保持，复验比对工具变化，禁用不误恢复', as
     },
   }
   const create = async () =>
-    createManager(ctx, await openStore(root), async () => {
+    withModel(ctx, await openStore(root), async () => {
       calls++
       return { count: names.length, checked: [] }
     })
@@ -162,7 +159,6 @@ test('停用跨重启保持，复验比对工具变化，禁用不误恢复', as
   })
   const verify = () =>
     call('verify', {
-      test: { source: 'local', provider: 'mock', model: 'mock' },
       id,
       saved: true,
     })
@@ -193,3 +189,7 @@ test('停用跨重启保持，复验比对工具变化，禁用不误恢复', as
   await call('remove', { id })
   assert.equal(ids.size, 0)
 })
+
+function withModel(ctx, store, probe) {
+  return createManager(ctx, store, probe, async () => ({ provider: 'fixture', model: 'fixture' }))
+}

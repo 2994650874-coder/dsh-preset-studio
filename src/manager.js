@@ -1,13 +1,14 @@
-import { optionsFor, responder } from './validation-model.js'
+import { samples } from './samples.js'
+import { auxiliaryReader, responder } from './validation-model.js'
 import { hash, scan, register, standardTools } from './adapter.js'
 import { normalize } from './store.js'
 import { probe } from './probe.js'
 import { lookup, upgradeNotes } from './note-cache.js'
 import { analyze } from './analysis.js'
-import { models } from './llm.js'
+import { models, serviceMessage } from './llm.js'
 import { ask } from './assistant.js'
 
-export async function createManager(ctx, store, runProbe = probe) {
+export async function createManager(ctx, store, runProbe = probe, readAux = auxiliaryReader(ctx)) {
   const active = new Map(),
     issues = new Map(),
     requests = new Map()
@@ -53,7 +54,7 @@ export async function createManager(ctx, store, runProbe = probe) {
       issues.set(r.id, e.message)
     }
   }
-  async function view(model = null, upgrade = false) {
+  async function view(model = current().analysisModel ?? null) {
     let catalog
     try {
       catalog = await scan(ctx)
@@ -67,13 +68,12 @@ export async function createManager(ctx, store, runProbe = probe) {
       }
     }
     let { notes, records } = current()
-    if (upgrade && model?.model && model?.provider) {
-      const next = upgradeNotes(notes, [...catalog.tools, ...catalog.components], model)
-      if (next !== notes) await store.save({ notes: next })
-      notes = next
+    if (model?.model && model?.provider) {
+      notes = upgradeNotes(notes, [...catalog.tools, ...catalog.components], model)
     }
     return {
       ...catalog,
+
       model,
       components: catalog.components.map((t) => ({
         ...t,
@@ -109,24 +109,27 @@ export async function createManager(ctx, store, runProbe = probe) {
         requests.delete(id)
       }
     }
-    if (action === 'state') return view(body?.model)
-    if (action === 'testModels') return optionsFor(body.source, ctx.get('llm'))
+    if (action === 'samples') return samples(ctx, current().records)
+    if (action === 'state') return view()
     if (action === 'models') return models(ctx.get('llm'))
     if (action === 'progress') return progress
     if (busy) throw Error('有操作正在进行，请稍后重试')
     busy = true
     try {
-      if (action === 'selectAnalysis') return await view(body.model, true)
       let { records, notes } = current()
-      const model = body.model
       const bodySaved = body.saved
-      const test = body.test
-      if (
-        action === 'verify' &&
-        (!['online', 'local'].includes(test?.source) || !test.model || !test.provider)
-      )
-        throw Error('请先选择测试模型')
-      const fingerprint = action === 'verify' ? hash([test.source, test.provider, test.model]) : null
+      let model
+      if (['ready', 'verify', 'analyze'].includes(action)) {
+        try {
+          model = await readAux()
+        } catch (e) {
+          if (e.code !== 'AUXILIARY_MODEL_UNAVAILABLE')
+            return { serviceError: serviceMessage(e), readError: true }
+        }
+        if (!model) return { unconfigured: true }
+        if (action === 'ready') return { ready: true }
+      }
+      const fingerprint = action === 'verify' ? hash(['online', model.provider, model.model]) : null
       const prev = records.find((r) => r.id === body.id)
 
       const loaded = prev && active.has(prev.id)
@@ -165,19 +168,34 @@ export async function createManager(ctx, store, runProbe = probe) {
       } else if (action === 'analyze') {
         const catalog = await scan(ctx)
 
-        if (!model) return { empty: true }
-        const items = body.scope === 'components' ? catalog.components : catalog.tools
-        const upgraded = upgradeNotes(notes, items, model)
+        const upgraded = upgradeNotes(notes, [...catalog.tools, ...catalog.components], model)
         if (upgraded !== notes) await store.save({ notes: upgraded })
-        notes = upgraded
-        let pending = items.filter((t) => !lookup(notes, t, model).note)
-        if (!pending.length) return { duplicate: true }
-        let saved = notes
-        do {
-          saved = await analyze(ctx.get('llm'), model, pending, saved)
-          await store.save({ notes: saved })
-          pending = pending.slice(20)
-        } while (body.all && pending.length && !closed)
+        let saved = upgraded
+        for (const items of [catalog.tools, catalog.components]) {
+          const pending = items.filter((t) => !lookup(saved, t, model).note)
+          for (let i = 0; i < pending.length; i += 20) {
+            if (closed) throw Error('插件已停用')
+            try {
+              saved = await analyze(ctx.get('llm'), model, pending.slice(i, i + 20), saved)
+            } catch (e) {
+              return {
+                serviceError:
+                  e instanceof SyntaxError || e.message?.startsWith('分析结果')
+                    ? '分析结果格式异常，请重试'
+                    : serviceMessage(e),
+              }
+            }
+            await store.save({ notes: saved, analysisModel: model })
+          }
+        }
+        if (saved === upgraded) {
+          if (
+            current().analysisModel?.provider !== model.provider ||
+            current().analysisModel?.model !== model.model
+          )
+            await store.save({ analysisModel: model })
+          return { duplicate: true }
+        }
       } else if (['draft', 'verify'].includes(action)) {
         const catalog = await scan(ctx)
 
@@ -241,7 +259,7 @@ export async function createManager(ctx, store, runProbe = probe) {
           try {
             stage = 2
             step(35, '正在运行隔离的 DSH 请求')
-            const result = await runProbe(p, step, responder(test, ctx.get?.('llm')))
+            const result = await runProbe(p, step, responder(model, ctx.get?.('llm')))
             step(75, '临时数据已清理，正在核对宿主配置')
             if ((await scan(ctx)).signature !== catalog.signature) throw Error('验证期间工具清单变化，请重试')
             stage = 3
@@ -275,7 +293,7 @@ export async function createManager(ctx, store, runProbe = probe) {
             progress = { ...progress, stage, failed: true, label: message }
             if (message === '测试模型不可用') {
               if (prev && bodySaved) await saveRecord(prev)
-              return { id: p.id, progress, serviceError: true }
+              return { id: p.id, progress, serviceError: serviceMessage(e.cause) }
             }
             await saveRecord({ ...draft, failure: stage, error: message })
           }

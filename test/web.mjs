@@ -13,16 +13,18 @@ const profile = join(home, 'profiles/web'),
   link = join(profile, 'node_modules/dsh-preset-studio')
 const exe = hostExe()
 const cli = join(dirname(exe), 'resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')
-let child,
+let sampleLink,
+  child,
   browser,
   linked = false
 const assistantRequests = []
+let failed = false
 const mock = createServer(async (req, res) => {
   const chunks = []
   for await (const c of req) chunks.push(c)
   const request = JSON.parse(Buffer.concat(chunks))
   const content = request.messages.at(-1).content
-  if (request.model === 'probe-1')
+  if (failed || request.model === 'probe-1')
     return res
       .writeHead(401, { 'content-type': 'application/json' })
       .end(JSON.stringify({ error: { message: 'unavailable' } }))
@@ -61,15 +63,31 @@ try {
   await mkdir(dirname(link), { recursive: true })
   await symlink(process.cwd(), link, 'junction')
   linked = true
+  const samplePath = process.env.STUDIO_SAMPLE_PATH
+  const sampleName = process.env.STUDIO_SAMPLE_NAME
+  if (samplePath && sampleName) {
+    const target = join(profile, 'node_modules', sampleName)
+    await mkdir(dirname(target), { recursive: true })
+    await symlink(samplePath, target, 'junction')
+    sampleLink = target
+  }
   await writeFile(
     join(profile, 'package.json'),
     JSON.stringify({
       name: 'dsh-profile-web',
       private: true,
-      dependencies: { 'dsh-preset-studio': 'link:' + process.cwd() },
+      dependencies: {
+        ...(sampleLink ? { [sampleName]: 'link:' + samplePath } : {}),
+        'dsh-preset-studio': 'link:' + process.cwd(),
+      },
       dsh: {
         profile: {
-          bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', 'dsh-preset-studio'],
+          bundles: [
+            '@deepseek-ai/dsh-base',
+            '@deepseek-ai/dsh-web-app',
+            'dsh-preset-studio',
+            ...(sampleLink ? [sampleName] : []),
+          ],
         },
       },
     }),
@@ -77,6 +95,10 @@ try {
   await writeFile(
     join(profile, 'cordis.patch.yml'),
     JSON.stringify([
+      {
+        id: 'auxiliary-model',
+        config: { model: { provider: 'probe', model: 'probe' } },
+      },
       {
         id: 'llm-pi-ai',
         config: {
@@ -156,6 +178,13 @@ try {
   }
   let { page, api } = await launch()
   try {
+    const items = await api('samples')
+    console.log(
+      'samples',
+      items.map((i) => [i.id, i.text.length]),
+    )
+    if (sampleLink) assert(items.some((i) => i.id === process.env.STUDIO_SAMPLE_ID && i.text.includes('\n')))
+    assert.match(items.find((i) => i.id === 'standard').text, /coding agent/)
     const state = await api('state')
     console.log('standard', state.tools.length, state.plugins.length)
     assert.ok(state.tools.some((t) => t.name === 'write'))
@@ -164,18 +193,18 @@ try {
       '宿主未提供工具参数',
     )
     assert.equal(state.model, null)
-    assert.ok((await api('analyze')).empty)
-    const model = { provider: 'probe', model: 'probe' }
-    await api('analyze', { model })
-    assert.equal((await api('state', { model })).tools.filter((t) => t.note).length, 20)
-    await api('analyze', { model, all: true, scope: 'components' })
-    const analyzed = await api('state', { model })
-    assert.ok(analyzed.components.length > 0 && analyzed.components.every((t) => t.note))
-    assert.equal(analyzed.tools.filter((t) => t.note).length, 20)
-    assert.ok((await api('analyze', { model, all: true, scope: 'components' })).duplicate)
+    assert.deepEqual(await api('ready'), { ready: true })
+    const analysis = { provider: 'probe', model: 'probe' }
+    failed = true
+    assert.match((await api('analyze')).serviceError, /HTTP 401/)
+    failed = false
+    await api('analyze')
+    const analyzed = await api('state')
+    assert.ok(analyzed.components.length && analyzed.components.every((t) => t.note))
+    assert.ok(analyzed.tools.every((t) => t.note))
+    assert.ok((await api('analyze')).duplicate)
     console.log('Analysis passed')
     const r = await api('verify', {
-      test: { source: 'online', ...model },
       name: '受限预设',
       deny: ['write'],
       prompt: 'Test instruction',
@@ -186,7 +215,6 @@ try {
     assert.equal((await api('state')).records[0].loaded, true)
     const next = await api('verify', {
       id: r.id,
-      test: { source: 'local', provider: 'mock', model: 'mock' },
       name: '第二版',
       deny: ['ask_user_question', 'read', 'pwsh'],
       prompt: '测试新的说明',
@@ -208,14 +236,16 @@ try {
     child.kill()
     await end
     ;({ page, api } = await launch())
-    assert.equal((await api('state')).model, null)
-    assert.equal((await api('state', { model })).tools.filter((t) => t.note).length, 20)
+    const after = await api('state')
+    assert.deepEqual(after.model, analysis)
+    assert.ok([...after.tools, ...after.components].every((t) => t.note))
     const restored = (await api('state')).records[0]
     console.log('restart', restored.loaded, restored.issue)
     assert.equal(restored.loaded, true)
     await api('remove', { id: r.id })
     assert.equal((await api('state')).records.length, 0)
-    if (process.env.STUDIO_UI) await (await import('./ui.mjs')).check(page, api, assistantRequests)
+    if (process.env.STUDIO_UI)
+      await (await import('./ui.mjs')).check(page, api, assistantRequests, (v) => (failed = v))
   } catch (e) {
     throw e
   }
@@ -228,6 +258,7 @@ try {
     child.kill()
     await end
   }
+  if (sampleLink) await unlink(sampleLink)
   if (linked) await unlink(link)
   await rm(home, { recursive: true, force: true, maxRetries: 6 })
 }

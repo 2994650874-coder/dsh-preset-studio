@@ -31,13 +31,18 @@ async function scoped(ctx, id, read) {
     await lease[Symbol.asyncDispose]()
   }
 }
+export function configRows(ctx) {
+  return (
+    ctx
+      .get('configEditor')
+      ?.entries?.()
+      .map((x) => x.options ?? x) ?? []
+  )
+}
 export function standardRows(ctx) {
-  const opts = ctx
-    .get('configEditor')
-    ?.entries?.()
-    .map((x) => x.options ?? x)
-  const rows = opts?.find((x) => x.name === '@deepseek-ai/dsh-agent-preset' && x.config?.id === 'standard')
-    ?.config.plugins
+  const rows = configRows(ctx).find(
+    (x) => x.name === '@deepseek-ai/dsh-agent-preset' && x.config?.id === 'standard',
+  )?.config.plugins
   if (!Array.isArray(rows) || !rows.length) throw Error('未找到标准预设声明，未改动任何预设')
   return rows
 }
