@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Preset validation">
+  <rect width="960" height="540" rx="22" fill="#f4f6fc"/>
+  <g font-family="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif" fill="#233254">
+    <text x="54" y="100" font-size="36" font-weight="600">Revalidate to restore a preset</text>
+    <text x="55" y="145" font-size="21" fill="#687797">Your role and tool choices are saved. Existing chats stay intact.</text>
+    <g transform="translate(54 202)">
+      <rect width="366" height="252" rx="18" fill="white" stroke="#eed5b8" stroke-width="2"/>
+      <path fill="#fff0df" d="M1 18Q1 1 18 1H348Q365 1 365 18V54H1Z"/>
+      <circle cx="29" cy="28" r="7" fill="#df8a32"/>
+      <text x="48" y="35" fill="#9d540d" font-size="20">Review required</text>
+      <text x="24" y="101" font-size="24" font-weight="600">Research</text>
+      <text x="24" y="140" font-size="19" fill="#63708b">One base tool was removed</text>
+      <path d="M24 175H342" stroke="#e4e7ef" stroke-width="2"/>
+      <path d="M26 213H252" stroke="#e3e6ef" stroke-width="7" stroke-linecap="round"/>
+      <path d="M26 213H81" stroke="#d78b33" stroke-width="7" stroke-linecap="round"/>
+      <text x="281" y="220" fill="#98550a" font-size="20">Check</text>
+    </g>
+    <path d="M452 328h56m-16-16 16 16-16 16" stroke="#91a1ce" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(540 202)">
+      <rect width="366" height="252" rx="18" fill="white" stroke="#d6def4" stroke-width="2"/>
+      <circle cx="29" cy="29" r="7" fill="#299c88"/>
+      <text x="48" y="36" font-size="20" fill="#177963">Verified</text>
+      <path d="M0 55H366" stroke="#e4e7ef" stroke-width="2"/>
+      <text x="24" y="99" font-size="21" font-weight="600">New chat</text>
+      <text x="36" y="151" font-size="20">Standard</text>
+      <rect x="15" y="172" width="336" height="60" rx="12" fill="#eaf0ff"/>
+      <text x="36" y="210" font-size="21" font-weight="600" fill="#405ed4">Research</text>
+      <path d="m304 202 7 7 15-16" stroke="#4866e4" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

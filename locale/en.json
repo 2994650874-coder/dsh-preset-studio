@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Preset Studio",
-    "description": "Create and validate custom presets."
+    "description": "Customize roles and tools. On load, presets affected by changes to the standard preset or its tools stay out of new chats until revalidated.",
+    "detail": "docs/DETAIL.md"
   }
 }

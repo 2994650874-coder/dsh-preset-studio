@@ -14,6 +14,13 @@ export async function check(page, api, assistantRequests, setFailure) {
       await page.screenshot({ path: process.env.STUDIO_PREVIEW + name + '.png' })
   }
   try {
+    await page.getByText('概述', { exact: true }).last().click()
+    const preview = page.getByAltText('工具有变，复验后自动恢复')
+    await preview.waitFor()
+    await preview.evaluate((img) => img.decode())
+    assert.equal(await preview.evaluate((img) => img.naturalWidth), 960)
+    await snap('overview')
+    await page.getByText('设置', { exact: true }).last().click()
     await l('#add').click()
     await page.waitForTimeout(320)
     await page.keyboard.press('Escape')

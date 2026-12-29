@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "预设管理器",
-    "description": "创建、验证和管理自定义预设。"
+    "description": "自定义角色和工具。加载时若标准预设或基础工具有变，受影响的预设暂不出现在新对话中。复验通过后自动恢复。",
+    "detail": "docs/DETAIL.zh.md"
   }
 }
