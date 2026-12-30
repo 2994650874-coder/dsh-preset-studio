@@ -10,7 +10,7 @@
 
 需要 **DSH 桌面版 0.4.0-rc.2 或更高版本**。当前验证环境为 Windows。验证和分析共用 DSH 辅助模型，请先在 DSH 设置中配置。找不到可用候选时，插件不会自动借用主模型。
 
-1. 下载并解压仓库，或克隆到固定目录。通过 DSH 的本地插件安装入口选择包含 `package.json` 的目录。仓库已包含构建好的 `client.js`。
+1. 可通过[预构建安装包](https://github.com/2994650874-coder/dsh-preset-studio/releases/latest/download/dsh-preset-studio.tgz)安装，命令为 `dsh plugin --profile desktop add https://github.com/2994650874-coder/dsh-preset-studio/releases/latest/download/dsh-preset-studio.tgz`。也可下载并解压仓库，或克隆到固定目录。通过 DSH 的本地插件安装入口选择包含 `package.json` 的目录。仓库已包含构建好的 `client.js`。
 2. 打开「插件 → 预设管理器 → 设置」，点击「新建预设」。填写名称，选择工具并保存。角色说明留空即可继承标准模式，也可以打开「样本」对照已有角色说明。
 3. 点击「就绪」读取配置，再点卡片进度条验证。通过后，在新对话的模式列表里选择刚创建的预设。
 

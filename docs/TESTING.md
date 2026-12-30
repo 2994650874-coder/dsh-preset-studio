@@ -37,3 +37,14 @@ npm run verify
 1. 验证后重启，环境不变时应恢复注册，手动停用的预设应保持停用。
 2. 分别增删基础工具、仅改工具描述或标准预设原文，再重新加载插件。确认旧配置保留、预设未注册。核对开关并复验，确认成功后重新出现。
 3. 仅改变会话附加工具，确认标准签名不变。验证进行中改变基础工具，确认第二次扫描拦截提交，旧版本未被覆盖。
+
+
+## 发布前必查 · 商店预构建包
+
+普通 push 只更新源码。GitHub 自动生成的源码压缩包不能代替商店安装包。本仓库未配置自动发包。开发中的每次提交无需发版，准备让商店用户安装新版时执行以下流程。
+
+1. 更新 package.json 和 package-lock.json 的版本，核对最低 DSH 版本。运行上面的构建和测试，确认 client.js 与源码一致。提交发布内容并推送，记下提交号。
+2. 在该提交的干净工作区执行 npm ci 和 npm pack。prepack 会自动运行 npm run build。检查包内的 package.json、cordis.patch.yml、index.js、client.js、src 和 locale，确认没有凭证、用户数据和本机配置。
+3. 将生成的版本化 tgz 改名为 **dsh-preset-studio.tgz**，用临时 DSH_HOME 隔离试装，进入安装后的包目录运行 npm run verify。核实版本和无头验证结果，不要覆盖日常使用的插件。
+4. 从同一提交建立对应的 vX.Y.Z 正式 Release，先在草稿附上同名安装包，再发布并设为 Latest。每个正式版都必须带该附件。保留历史版本，不覆盖旧标签。
+5. 从[商店固定下载地址](https://github.com/2994650874-coder/dsh-preset-studio/releases/latest/download/dsh-preset-studio.tgz)重新下载，比对 SHA-256，并用全新的临时 DSH_HOME 试装。确认包内版本为新版本。商店链接不变时无需为换版重新投稿。已安装用户仍需执行更新。
