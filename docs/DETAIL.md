@@ -6,6 +6,6 @@ In Settings, create a preset, describe its role, choose tools and save. Click th
 
 ## When to revalidate
 
-At load or manual activation, changes to the standard preset, base tool names or descriptions, or Electron version can prevent registration. Your configuration is retained. Review removed tools, save and revalidate to restore the preset. Individual tool errors and project-only tools do not trigger this check.
+Startup retries transient mismatches. Changes to the standard preset, base tool names or parameter contracts can require revalidation. Tool descriptions, Electron upgrades and session-only tools alone do not. Click the notification to open settings. Your saved configuration is retained.
 
 Requires DSH 0.4.0-rc.2 or later. Validation and analysis can incur auxiliary model charges.

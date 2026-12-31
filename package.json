@@ -1,7 +1,7 @@
 {
   "name": "dsh-preset-studio",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "管理自定义预设。加载时发现标准预设或基础工具变化，暂停注册，复验通过后自动恢复。",
   "type": "module",
   "main": "index.js",

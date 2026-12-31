@@ -1,3 +1,4 @@
+import { startupScan, matches, drift, summarize } from './environment.js'
 import { samples } from './samples.js'
 import { auxiliaryReader, responder } from './validation-model.js'
 import { hash, scan, register, standardTools } from './adapter.js'
@@ -36,29 +37,56 @@ export async function createManager(ctx, store, runProbe = probe, readAux = auxi
     await active.get(id)?.()
     active.delete(id)
   }
+  const lifetime = new AbortController()
   ctx.effect(
     () => async () => {
       closed = true
+      lifetime.abort()
       for (const controller of requests.values()) controller.abort()
       for (const id of active.keys()) await disable(id)
     },
     'studio:presets',
   )
-  for (const r of current().records) {
-    if (!r.active || r.disabled) continue
-    try {
-      if (!/^studio-[a-f0-9-]{36}$/.test(r.id) || r.active.id !== r.id) throw Error('预设标识无效')
-      const catalog = await scan(ctx)
-      if (catalog.signature !== r.active.signature) throw Error('标准预设或工具已变更，请重新验证后启用')
-      await enable(r.active)
-    } catch (e) {
-      issues.set(r.id, e.message)
+  async function restore(records, c) {
+    for (const r of records) {
+      if (closed) return
+      if (!matches(r, c)) {
+        issues.set(r.id, drift(r, c))
+        continue
+      }
+      try {
+        if (!/^studio-[a-f0-9-]{36}$/.test(r.id) || r.active.id !== r.id) throw Error('预设标识无效')
+        if (!r.environment)
+          await saveRecord({
+            ...r,
+            active: { ...r.active, signature: c.signature },
+            environment: c.environment,
+          })
+        if (!active.has(r.id)) await enable(r.active)
+        issues.delete(r.id)
+      } catch {
+        issues.set(r.id, { kind: 'register', message: '预设注册失败，请检查配置后重试' })
+      }
     }
   }
-  async function view(model = current().analysisModel ?? null) {
-    let catalog
+  async function startup() {
+    const records = current().records.filter((r) => r.active && !r.disabled)
+    if (!records.length) return
     try {
-      catalog = await scan(ctx)
+      const c = await startupScan(records, () => scan(ctx), lifetime.signal)
+      await restore(records, c)
+    } catch {
+      if (!closed)
+        for (const r of records)
+          issues.set(r.id, { kind: 'api', message: '工具接口异常，请检查 DSH 和插件版本' })
+    }
+  }
+  // Do not block other plugins from registering during startup.
+  const ready = startup()
+  async function view(catalog) {
+    const model = current().analysisModel ?? null
+    try {
+      catalog ??= await scan(ctx)
     } catch (e) {
       catalog = {
         tools: [],
@@ -74,6 +102,7 @@ export async function createManager(ctx, store, runProbe = probe, readAux = auxi
     }
     return {
       ...catalog,
+      notice: summarize(issues, current().records),
 
       model,
       components: catalog.components.map((t) => ({
@@ -87,13 +116,17 @@ export async function createManager(ctx, store, runProbe = probe, readAux = auxi
       records: records.map((r) => ({
         ...r,
         loaded: active.has(r.id),
-        issue: issues.get(r.id),
+        issue: issues.get(r.id)?.message,
+        issueKind: issues.get(r.id)?.kind,
       })),
       progress,
       busy,
     }
   }
   async function change(action, body) {
+    await ready
+    if (closed) throw Error('插件已停用')
+    if (action === 'notice') return summarize(issues, current().records)
     if (action === 'cancelAsk') {
       requests.get(body.requestId)?.abort()
       return { ok: true }
@@ -111,7 +144,24 @@ export async function createManager(ctx, store, runProbe = probe, readAux = auxi
       }
     }
     if (action === 'samples') return samples(ctx, current().records)
-    if (action === 'state') return view()
+    if (action === 'state') {
+      let catalog
+      if (!busy && issues.size) {
+        busy = true
+        try {
+          const retry = current().records.filter(
+            (r) => r.active && !r.disabled && issues.has(r.id) && !active.has(r.id),
+          )
+          if (retry.length) {
+            catalog = await scan(ctx).catch(() => null)
+            if (catalog) await restore(retry, catalog)
+          }
+        } finally {
+          busy = false
+        }
+      }
+      return view(catalog)
+    }
     if (action === 'models') return models(ctx.get('llm'))
     if (action === 'analysisProgress') {
       if (!translation || translation.id !== body.requestId) return null
@@ -142,16 +192,24 @@ export async function createManager(ctx, store, runProbe = probe, readAux = auxi
       if (action === 'toggle') {
         if (!prev?.active || prev.active.id !== body.id || !/^studio-[a-f0-9-]{36}$/.test(body.id))
           throw Error('请先验证预设')
+        let updated = prev
         if (body.enabled) {
-          if ((await scan(ctx)).signature !== prev.active.signature) {
+          const catalog = await scan(ctx)
+          if (!matches(prev, catalog)) {
             await saveRecord({ ...prev, disabled: false })
-            issues.set(prev.id, '环境变化，请重新验证')
+            issues.set(prev.id, drift(prev, catalog))
             return { needsCheck: true }
           }
           if (!loaded) await enable(prev.active)
+          if (!prev.environment)
+            updated = {
+              ...prev,
+              environment: catalog.environment,
+              active: { ...prev.active, signature: catalog.signature },
+            }
         } else await disable(prev.id)
         try {
-          await saveRecord({ ...prev, disabled: !body.enabled })
+          await saveRecord({ ...updated, disabled: !body.enabled })
           issues.delete(prev.id)
         } catch (e) {
           if (!loaded) await disable(prev.id)
@@ -287,6 +345,7 @@ export async function createManager(ctx, store, runProbe = probe, readAux = auxi
               await saveRecord({
                 id: p.id,
                 baseline: names,
+                environment: catalog.environment,
                 added,
                 active: p,
                 result,

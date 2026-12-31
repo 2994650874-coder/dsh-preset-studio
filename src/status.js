@@ -16,7 +16,8 @@ export function failure(message = '', stage = -1) {
   if (/ENOSPC/.test(message)) return fail(3, '保存失败 · 磁盘空间不足。', '释放空间后重试。')
   if (/EACCES|EPERM|EROFS/.test(message))
     return fail(stage === 2 ? 2 : 3, '无法访问本机文件。', '检查目录权限后重试。')
-  if (message.includes('CHECK_OK')) return fail(2, '无头测试 · 回复不符合要求。', '请检查 DSH 辅助模型后重试。')
+  if (message.includes('CHECK_OK'))
+    return fail(2, '无头测试 · 回复不符合要求。', '请检查 DSH 辅助模型后重试。')
   if (stage === 2)
     return fail(
       2,
@@ -34,6 +35,8 @@ export function status(r, data) {
   if (r.disabled) return ['off', '停用', 100]
   if (data.unavailable) return failure(data.unavailable)
   if (r.error) return failure(r.error, r.failure)
+  if (r.issueKind === 'register') return failure(r.issue, 3)
+  if (r.issueKind === 'api') return failure(r.issue)
   const removed = (r.baseline || []).filter((n) => !data.tools.some((t) => t.name === n))
   if (removed.length && r.review !== data.signature)
     return [
@@ -44,9 +47,11 @@ export function status(r, data) {
       '工具扫描 · 减少 ' + removed.length + ' 项。',
       '打开预设，核对后保存并复验。',
     ]
+  if (r.issueKind === 'review') return ['warn', '复验', 0, -1, r.issue, '请核对预设后重新验证。']
   if (r.issue) return failure(r.issue, 3)
   if (!r.active || r.draft) return ['idle', r.active ? '复验' : '验证', 0]
-  if (!r.loaded || r.active.signature !== data.signature) return failure('环境变化')
+  if (!r.loaded) return failure('预设尚未注册', 3)
+  if (r.active.signature !== data.signature) return failure('环境变化')
   if (r.added?.length)
     return [
       'warn',

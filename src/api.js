@@ -8,6 +8,7 @@ export const api = async (action, body) => {
     throw Error('接口异常')
   })
   if (!res.ok) throw Error(value.error || '请求失败')
+  if (action === 'state') window.dispatchEvent(new CustomEvent('studio:notice', { detail: value.notice }))
   return value
 }
 export function purpose(name) {

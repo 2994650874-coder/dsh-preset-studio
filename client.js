@@ -35,6 +35,121 @@ __export(client_exports, {
 });
 module.exports = __toCommonJS(client_exports);
 
+// src/api.js
+var api = async (action, body) => {
+  const res = await fetch("/api/preset-studio", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, body })
+  });
+  const value = await res.json().catch(() => {
+    throw Error("\u63A5\u53E3\u5F02\u5E38");
+  });
+  if (!res.ok) throw Error(value.error || "\u8BF7\u6C42\u5931\u8D25");
+  if (action === "state") window.dispatchEvent(new CustomEvent("studio:notice", { detail: value.notice }));
+  return value;
+};
+function purpose(name) {
+  if (/^(subagent|list_agents|workflow|list_subagent)/.test(name)) return "\u591A\u667A\u80FD\u4F53";
+  if (/^(skill|plugin_|cordis_)/.test(name)) return "\u6280\u80FD\u4E0E\u63D2\u4EF6";
+  if (/^(todo_|update_goal|create_goal)/.test(name)) return "\u4EFB\u52A1\u89C4\u5212";
+  if (name === "ask_user_question") return "\u7528\u6237\u4EA4\u4E92";
+  if (/^(read|glob|grep)/.test(name)) return "\u6587\u4EF6\u8BFB\u53D6";
+  if (["edit", "write", "apply_patch"].includes(name)) return "\u6587\u4EF6\u4FEE\u6539";
+  if (/^(terminal_|pwsh|bash|job_)/.test(name)) return "\u7EC8\u7AEF\u4E0E\u4EFB\u52A1";
+  if (name.startsWith("session_")) return "\u4F1A\u8BDD\u67E5\u8BE2";
+  if (/^(web_|anysearch)/.test(name)) return "\u7F51\u7EDC";
+  if (/^(project|projectKnowledge|projectMemory)/.test(name)) return "\u9879\u76EE";
+  return "\u5176\u4ED6";
+}
+
+// src/notice.css
+var notice_default = ".studio-notice {\n  position: fixed;\n  right: min(32px, 4vw);\n  top: 60px;\n  z-index: 12000;\n  width: min(364px, 92vw);\n  box-sizing: border-box;\n  padding: 16px;\n  border: 1px solid var(--dsw-alias-border-l2, #dfd6c9);\n  border-radius: 12px;\n  background: var(--dsw-alias-bg-layer-1, #faf6ef);\n  color: var(--dsw-alias-label-primary, #352719);\n  box-shadow: 0 4px 12px #0002;\n  font-size: 13px;\n  line-height: 1.6;\n  cursor: pointer;\n  overflow-wrap: anywhere;\n  animation: studio-drop 190ms cubic-bezier(0.2, 0.85, 0.25, 1);\n}\n.studio-notice strong {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  font-size: 15px;\n  margin-bottom: 10px;\n}\n.studio-notice strong::before {\n  content: '!';\n  display: grid;\n  place-items: center;\n  border: 1.5px solid;\n  color: #cf5443;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  font: bold 12px Arial;\n}\n.studio-notice.review strong::before {\n  color: #bd800f;\n}\n.studio-notice button {\n  background: transparent;\n  color: var(--dsw-alias-brand-primary, #a6683f);\n  border: none;\n  cursor: pointer;\n  padding: 0;\n  font: inherit;\n  margin-top: 10px;\n}\n.studio-notice button:first-of-type {\n  float: right;\n  font-size: 18px;\n  line-height: 22px;\n  width: 22px;\n  margin: 0 0 0 8px;\n}\n.studio-notice button:hover {\n  text-decoration: underline;\n}\n@keyframes studio-drop {\n  from {\n    opacity: 0;\n    transform: translateY(-7px);\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .studio-notice {\n    animation: none;\n  }\n}\n";
+
+// src/notice.js
+function copy(n) {
+  const names = n.names?.map((name) => "\u300C" + name + "\u300D").join("\u3001");
+  const affected = (names ? names + (n.count > 2 ? "\u7B49" : "") + " " : "") + n.count + " \u4E2A\u9884\u8BBE\u6682\u672A\u542F\u7528\u3002";
+  if (n.kind === "api") return ["\u5DE5\u5177\u63A5\u53E3\u5F02\u5E38", "\u65E0\u6CD5\u8BFB\u53D6 DSH \u5DE5\u5177\u6E05\u5355\u3002", "\u8BF7\u68C0\u67E5 DSH \u548C\u63D2\u4EF6\u7248\u672C\u3002"];
+  if (n.kind === "register") return ["\u9884\u8BBE\u6CE8\u518C\u5931\u8D25", affected, "\u8BF7\u68C0\u67E5\u9884\u8BBE\u914D\u7F6E\u540E\u91CD\u8BD5\u3002"];
+  const changes = [
+    n.added && "\u65B0\u589E " + n.added + " \u4E2A\u5DE5\u5177",
+    n.removed && "\u79FB\u9664 " + n.removed + " \u4E2A\u5DE5\u5177",
+    n.changed && n.changed + " \u4E2A\u5DE5\u5177\u53C2\u6570\u53D8\u5316",
+    n.standard && "\u6807\u51C6\u9884\u8BBE\u53D8\u5316"
+  ].filter(Boolean);
+  return ["\u8BF7\u590D\u68C0\u9884\u8BBE\u63D2\u4EF6", changes.length ? changes.join("\uFF0C") + "\u3002" : "\u65E7\u7248\u9A8C\u8BC1\u8BB0\u5F55\u9700\u590D\u6838\u3002", affected];
+}
+function watchNotice(ctx) {
+  let card, timer, closed = false, sequence = 0, dismissed = /* @__PURE__ */ new Set();
+  function render(n) {
+    card?.remove();
+    if (!n) {
+      dismissed.clear();
+      return;
+    }
+    if (dismissed.has(n.kind)) return;
+    const [title, reason, tip] = copy(n);
+    card = document.createElement("section");
+    card.className = "studio-notice " + n.kind;
+    card.setAttribute("role", "alert");
+    function add(tag, text) {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      card.append(node);
+      return node;
+    }
+    add("style", notice_default);
+    const dismiss = () => {
+      dismissed.add(n.kind);
+      card.remove();
+    };
+    const close = add("button", "\xD7");
+    close.setAttribute("aria-label", "\u5173\u95ED\u9884\u8BBE\u63D0\u9192");
+    close.onclick = (e) => {
+      e.stopPropagation();
+      dismiss();
+    };
+    add("strong", "\u9884\u8BBE\u7BA1\u7406\u5668 \xB7 " + title);
+    add("div", reason);
+    add("div", tip);
+    const go = add("button", "\u524D\u5F80\u9884\u8BBE\u7BA1\u7406\u5668 \u203A");
+    card.onclick = () => {
+      const nav = ctx.get("pluginNavigation");
+      if (!nav) {
+        go.textContent = "\u8BF7\u6253\u5F00\u300C\u63D2\u4EF6 \u2192 \u9884\u8BBE\u7BA1\u7406\u5668 \u2192 \u8BBE\u7F6E\u300D";
+        return;
+      }
+      nav.openBundle("dsh-preset-studio");
+      dismiss();
+    };
+    document.body.append(card);
+  }
+  async function load(attempt = 0) {
+    const id = ++sequence;
+    try {
+      const n = await api("notice");
+      if (!closed && id === sequence) render(n);
+    } catch {
+      if (!closed && id === sequence && attempt < 3)
+        timer = setTimeout(() => load(attempt + 1), 600 * (attempt + 1));
+    }
+  }
+  function refresh(e) {
+    clearTimeout(timer);
+    sequence++;
+    render(e.detail);
+  }
+  window.addEventListener("studio:notice", refresh);
+  load();
+  return () => {
+    closed = true;
+    clearTimeout(timer);
+    card?.remove();
+    window.removeEventListener("studio:notice", refresh);
+  };
+}
+
 // src/controls.jsx
 var import_react = __toESM(require("react"), 1);
 function useHover(keep, close) {
@@ -145,33 +260,6 @@ var import_react7 = __toESM(require("react"), 1);
 // src/styles.css
 var styles_default = ".ps-root {\n  --paper: var(--dsw-alias-bg-layer-1, #f5f0e8);\n  --edge: var(--dsw-alias-border-l2, #ded7cd);\n  --line: 1px solid var(--edge);\n  --brand: var(--dsw-alias-brand-primary, #a66238);\n  --hover: var(--dsw-alias-bg-layer-2, #ebe3d9);\n  --sub: var(--dsw-alias-label-secondary, #756755);\n  font-size: 13px;\n  line-height: 1.55;\n  color: var(--dsw-alias-label-primary);\n}\n@scope (.ps-root) {\n  * {\n    box-sizing: border-box;\n  }\n  button,\n  input,\n  textarea,\n  select {\n    font: inherit;\n    color: inherit;\n    border: 0;\n    background: none;\n    outline-offset: 2px;\n    min-width: 0;\n  }\n  button,\n  select {\n    cursor: pointer;\n  }\n  button {\n    padding: 5px 10px;\n    border-radius: 6px;\n  }\n  button:hover {\n    background: var(--hover);\n  }\n  button:focus-visible,\n  select:focus-visible {\n    outline: 2px solid var(--brand);\n  }\n  dialog.editor {\n    position: fixed;\n    --gap: clamp(8px, 1.35vw, 20px);\n    --chrome: var(--dsh-frame-chrome-top, 0px);\n    inset: calc(var(--chrome) + var(--gap)) var(--gap) var(--gap);\n    border-radius: 12px;\n    background: var(--paper);\n    box-shadow: 0 8px 28px #37241126;\n    display: flex;\n    flex-direction: column;\n    overflow: hidden;\n  }\n  header,\n  footer,\n  .row,\n  .right,\n  .head {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 10px;\n  }\n  header,\n  footer {\n    padding: 12px 22px;\n    border-bottom: var(--line);\n  }\n  header b {\n    font-size: 16px;\n  }\n  footer {\n    border-bottom: none;\n    border-top: var(--line);\n  }\n  footer small {\n    color: var(--sub);\n    font-size: 12px;\n  }\n  #save {\n    background: var(--brand);\n    color: white;\n    padding: 6px 14px;\n  }\n  article {\n    overflow: auto;\n    padding: 0 24px 14px;\n    flex: 1;\n    scrollbar-width: thin;\n    scrollbar-color: #d7cec1 transparent;\n  }\n  #name,\n  textarea {\n    border: var(--line);\n    border-radius: 6px;\n    padding: 6px 10px;\n    width: min(50%, 300px);\n  }\n  textarea {\n    display: block;\n    width: 100%;\n    resize: vertical;\n    margin: 8px 0;\n  }\n  .row {\n    padding-top: 16px;\n  }\n  h2,\n  h3 {\n    margin: 0;\n    font-size: 15px;\n  }\n  h3 {\n    font-size: 14px;\n    margin-bottom: 16px;\n  }\n  .head {\n    border-top: var(--line);\n    padding: 15px 0;\n    flex-wrap: wrap;\n  }\n  .fold {\n    font-weight: 600;\n    padding: 5px 7px;\n    margin-left: -7px;\n    text-align: left;\n  }\n  .identity {\n    border: var(--line);\n    border-radius: 10px;\n    padding: 0 16px;\n    margin-top: 16px;\n  }\n  .identity .row {\n    padding: 13px 0;\n    font-weight: 600;\n    border-bottom: var(--line);\n  }\n  .identity #name {\n    font-weight: 400;\n  }\n  .identity + .head {\n    border: 0;\n    padding-top: 22px;\n  }\n  .role {\n    width: 100%;\n    display: flex;\n    align-items: center;\n    gap: 14px;\n    min-height: 51px;\n    padding: 8px 0;\n    text-align: left;\n  }\n  .role:hover {\n    background: transparent;\n  }\n  .role b,\n  .role em {\n    flex: none;\n  }\n  .role span {\n    font-size: 12px;\n    color: var(--sub);\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    flex: 1;\n  }\n  .role em {\n    display: flex;\n    align-items: center;\n    gap: 6px;\n    color: var(--brand);\n    font-style: normal;\n    padding: 5px 8px;\n    border-radius: 6px;\n    margin-right: -6px;\n  }\n  .role:hover em {\n    background: var(--hover);\n  }\n  #hint {\n    display: block;\n    font-size: 12px;\n    color: var(--sub);\n    font-weight: 400;\n    margin-top: 3px;\n  }\n  @media (max-width: 470px) {\n    .identity .row {\n      align-items: stretch;\n      flex-direction: column;\n      gap: 7px;\n    }\n    .identity #name {\n      width: 100%;\n    }\n  }\n  .rolePanel {\n    display: grid;\n    grid-template-rows: 0fr;\n    opacity: 0;\n    transition:\n      grid-template-rows 168ms cubic-bezier(0.36, 0, 0.2, 1),\n      opacity 80ms ease;\n  }\n  .rolePanel > div {\n    min-height: 0;\n    overflow: hidden;\n    padding: 0 1px;\n  }\n  .rolePanel[aria-hidden='false'] {\n    grid-template-rows: 1fr;\n    opacity: 1;\n    transition:\n      grid-template-rows 235ms cubic-bezier(0.25, 0.06, 0.19, 1.035),\n      opacity 114ms ease 68ms;\n  }\n  .identity textarea {\n    margin: 0 0 16px;\n    line-height: 1.65;\n  }\n  .identity textarea:focus {\n    outline: none;\n    border-color: var(--brand);\n  }\n  .right {\n    margin-left: auto;\n    gap: 12px;\n    max-width: 100%;\n    flex-wrap: wrap;\n    justify-content: flex-end;\n  }\n  .pill {\n    border-radius: 24px !important;\n    height: 33px;\n    display: flex;\n    align-items: center;\n    border: 1px solid var(--edge);\n    border-radius: 24px;\n    overflow: hidden;\n    transition: width 168ms cubic-bezier(0.36, 0, 0.2, 1);\n    background: transparent;\n  }\n  .pill.expanded {\n    transition: width 235ms cubic-bezier(0.25, 0.06, 0.19, 1.035);\n  }\n  .pill > button {\n    height: 100%;\n    border-radius: 22px;\n    flex: none;\n    display: grid;\n    place-items: center;\n  }\n  .pill > button:hover,\n  .pill > button:active {\n    background: transparent;\n  }\n  .pill button:focus-visible {\n    outline: 1px solid currentColor;\n  }\n  .search {\n    width: 33px;\n  }\n  .search button {\n    width: 31px;\n    padding: 0;\n  }\n  .search.expanded {\n    width: 185px;\n  }\n  .search input {\n    flex: 1;\n    width: 0;\n    outline: none;\n    padding: 0;\n    opacity: 0;\n    transition: opacity 0.12s;\n  }\n  .search.expanded input {\n    opacity: 1;\n    padding-right: 9px;\n    transition: opacity 110ms ease 62ms;\n  }\n  .choices {\n    scrollbar-width: thin;\n    position: fixed;\n    z-index: 10;\n    width: 159px;\n    max-width: calc(100vw - 28px);\n    padding: 5px;\n    border: 1px solid var(--edge);\n    border-radius: 11px;\n    background: var(--paper);\n    box-shadow:\n      0 6px 18px #3827121c,\n      0 1px 3px #3827120c;\n    overflow: auto;\n  }\n  .choices button {\n    display: block;\n    position: relative;\n    width: 100%;\n    text-align: left;\n    padding: 7px 6px;\n    border-radius: 7px;\n    line-height: 19px;\n  }\n  .choices button + button:before {\n    content: '';\n    position: absolute;\n    inset: 0 6px auto;\n    border-top: var(--line);\n  }\n  .choices button span {\n    display: block;\n    overflow: hidden;\n    white-space: nowrap;\n    text-overflow: ellipsis;\n  }\n  .choices button span:first-child {\n    font-size: 12px;\n    color: var(--sub);\n    padding-right: 15px;\n  }\n  .choices button:focus-visible {\n    outline: none;\n    background: var(--hover);\n  }\n  .choices button[aria-selected='true']:after {\n    position: absolute;\n    top: 7px;\n    right: 6px;\n    content: '\u2713';\n    color: var(--brand);\n  }\n  .pill button:focus-visible {\n    outline-offset: -3px;\n  }\n  section {\n    padding: 10px 0;\n  }\n  section:last-child {\n    padding-bottom: 22px;\n  }\n  section:first-child {\n    padding-top: 2px;\n    border: none;\n  }\n  .grid {\n    display: grid;\n    grid-template-columns: repeat(auto-fill, minmax(min(100%, 238px), 1fr));\n    gap: 12px;\n  }\n  .card {\n    border: var(--line);\n    border-radius: 10px;\n    padding: 13px 15px;\n    min-height: 104px;\n  }\n  .card b {\n    font-size: 14px;\n    font-family: 'Segoe UI', sans-serif;\n    font-weight: 600;\n  }\n  .card p {\n    font-size: 12px;\n    color: var(--sub);\n    margin: 12px 0 0;\n  }\n  .toggle {\n    padding: 2px;\n    flex-shrink: 0;\n    width: 34px;\n    height: 19px;\n    flex: none;\n    background: var(--edge);\n    border-radius: 20px;\n  }\n  .toggle[aria-checked='true'] {\n    background: var(--brand);\n  }\n  .toggle:before {\n    content: '';\n    display: block;\n    background: white;\n    width: 15px;\n    height: 15px;\n    border-radius: 50%;\n    transition: transform 0.16s;\n  }\n  .toggle[aria-checked='true']:before {\n    transform: translateX(15px);\n  }\n  .toggle:hover {\n    filter: brightness(0.95);\n  }\n  .toggle[aria-checked='false']:hover {\n    background: #c8bbae;\n  }\n  [hidden] {\n    display: none !important;\n  }\n  @media (max-width: 600px) {\n    article {\n      padding: 0 14px;\n    }\n    header,\n    footer {\n      padding: 10px 14px;\n    }\n    footer small {\n      max-width: 35%;\n    }\n    .right {\n      gap: 6px;\n    }\n    .grid {\n      grid-template-columns: 1fr;\n    }\n  }\n  @media (prefers-reduced-motion: reduce) {\n    * {\n      transition: none !important;\n    }\n  }\n\n  dialog {\n    width: min(390px, 92vw);\n    border: var(--line);\n    color: inherit;\n    background: var(--paper);\n    border-radius: 12px;\n    padding: 21px;\n    box-shadow: 0 14px 44px #30251b26;\n  }\n  dialog::backdrop {\n    background: #231b142b;\n  }\n  #remove p {\n    line-height: 1.8;\n    margin: 12px 0 18px;\n  }\n  #remove button {\n    float: right;\n    background: var(--brand);\n    color: white;\n    padding: 6px 15px;\n  }\n  #remove button:hover {\n    background: #91542f;\n  }\n\n  body {\n    background: var(--paper);\n  }\n  #tiles {\n    display: grid;\n    gap: 14px;\n  }\n  #tiles > div,\n  #add {\n    height: 198px;\n    position: relative;\n    border: var(--line);\n    border-radius: 10px;\n    display: flex;\n    flex-direction: column;\n    min-width: 0;\n  }\n  #add {\n    border-style: dashed;\n    border-color: var(--edge);\n    align-items: center;\n    justify-content: center;\n    gap: 9px;\n    font-size: 14px;\n    color: var(--sub);\n  }\n  #add svg {\n    width: 24px;\n    height: 24px;\n  }\n  .openTile {\n    flex: 1;\n    display: block;\n    text-align: left;\n    padding: 16px 44px 16px 16px;\n    overflow: hidden;\n    display: flex;\n    align-items: flex-start;\n  }\n  .openTile b {\n    white-space: nowrap;\n    text-overflow: ellipsis;\n    overflow: hidden;\n    font-size: 15px;\n  }\n  .more {\n    position: absolute;\n    top: 10px;\n    right: 10px;\n    font-size: 17px;\n    line-height: 20px;\n  }\n  .actions {\n    position: absolute;\n    top: 45px;\n    right: 12px;\n    width: 160px;\n    padding: 4px;\n    border: var(--line);\n    background: var(--paper);\n    border-radius: 8px;\n    box-shadow: 0 4px 14px #30251b21;\n    z-index: 1;\n  }\n  .actions button {\n    display: block;\n    width: 100%;\n    text-align: left;\n  }\n  .actions button:last-child {\n    color: #b9472a;\n  }\n  .verify {\n    margin: 0 16px;\n    border-top: var(--line);\n    border-radius: 0;\n    padding: 14px 0;\n    display: flex;\n    gap: 12px;\n    align-items: center;\n    font-size: 12px;\n  }\n  .verify i {\n    background: var(--edge);\n    height: 5px;\n    flex: 1;\n    border-radius: 4px;\n    overflow: hidden;\n  }\n  .verify u {\n    display: block;\n    height: 100%;\n    width: 0;\n    background: var(--brand);\n    transition: width 0.16s;\n  }\n  .verify:disabled {\n    cursor: default;\n    color: inherit;\n  }\n\n  #shade {\n    position: fixed;\n    inset: 0;\n    background: #20160b32;\n  }\n  #remove button:first-child:not(:only-child) {\n    background: none;\n    color: inherit;\n    float: none;\n  }\n  #remove form {\n    display: flex;\n    gap: 8px;\n    justify-content: flex-end;\n  }\n  #remove p {\n    overflow-wrap: anywhere;\n  }\n\n  #tiles .preset {\n    --ink: #98603c;\n  }\n  #tiles .preset[data-kind='ok'] {\n    --ink: #358047;\n  }\n  #tiles .preset[data-kind='warn'] {\n    --ink: #99660e;\n  }\n  #tiles .preset[data-kind='fail'] {\n    --ink: #bb4331;\n  }\n  #tiles .openTile {\n    display: block;\n    padding: 0 16px;\n    border-radius: 10px 10px 0 0;\n    text-align: left;\n    flex: 1;\n  }\n  .openTile b {\n    display: block;\n    padding: 15px 30px 12px 0;\n    border-bottom: var(--line);\n  }\n  .openTile .info {\n    display: grid;\n    gap: 5px;\n    font-size: 12px;\n    color: var(--sub);\n    padding-top: 11px;\n  }\n  .openTile .msg {\n    display: block;\n    color: var(--ink);\n    font-size: 12px;\n    line-height: 18px;\n    margin-top: 7px;\n    min-height: 36px;\n  }\n  #tiles .verify {\n    position: relative;\n    margin: 0;\n    border: 0;\n    border-radius: 0 0 10px 10px;\n    padding: 14px 16px;\n    gap: 14px;\n    line-height: 20px;\n  }\n  .verify:before {\n    content: '';\n    position: absolute;\n    top: 0;\n    left: 16px;\n    right: 16px;\n    border-top: var(--line);\n  }\n  .verify i {\n    position: relative;\n    overflow: visible;\n  }\n  .verify u {\n    background: var(--ink);\n    border-radius: 4px;\n  }\n  .verify > span {\n    color: var(--ink);\n  }\n  .preset[data-kind='idle'] .verify > span {\n    color: inherit;\n  }\n  .pin {\n    position: absolute;\n    top: 50%;\n    width: 20px;\n    height: 27px;\n    transform: translate(-50%, -80%);\n    opacity: 0;\n    transition: opacity 0.14s;\n    display: grid;\n    place-items: center;\n    color: #a19688;\n  }\n  .pin:before {\n    content: '';\n    width: 10px;\n    height: 10px;\n    background: currentColor;\n    border-radius: 50% 50% 50% 2px;\n    transform: rotate(-45deg);\n    box-shadow: 0 0 0 1.5px var(--paper);\n  }\n  .pin:after {\n    content: '';\n    position: absolute;\n    background: var(--paper);\n    border-radius: 50%;\n    width: 4px;\n    height: 4px;\n  }\n  .pin.reached {\n    color: var(--ink);\n  }\n  .verify:hover .pin,\n  .verify:focus-visible .pin,\n  .pin.stop {\n    opacity: 1;\n  }\n  .pin em {\n    display: none;\n    position: absolute;\n    bottom: 27px;\n    width: max-content;\n    left: 50%;\n    transform: translateX(-50%);\n    font:\n      12px/1.5 'Microsoft YaHei UI',\n      sans-serif;\n    white-space: nowrap;\n    background: #382f28;\n    color: #fff;\n    padding: 4px 9px;\n    border-radius: 6px;\n    pointer-events: none;\n  }\n  .pin:hover em {\n    display: block;\n  }\n  .pin:first-of-type em {\n    left: -12px;\n    transform: none;\n  }\n  .pin[data-end] em {\n    left: auto;\n    right: -12px;\n    transform: none;\n  }\n\n  #tiles .actions button:disabled {\n    opacity: 0.55;\n    cursor: default;\n  }\n\n  .verify i {\n    flex: 1;\n    min-width: 0;\n  }\n  .verify > span {\n    width: 30px;\n    flex: none;\n    white-space: nowrap;\n    font-variant-numeric: tabular-nums;\n  }\n\n  .preset .verify > span {\n    display: block;\n    text-align: center;\n  }\n  .preset button.openTile {\n    display: flex !important;\n    flex-direction: column;\n    align-items: stretch;\n  }\n  .preset .openTile b {\n    flex: none;\n    text-align: left;\n  }\n  .slide {\n    position: relative;\n    flex: 1;\n    overflow: hidden;\n    text-align: left;\n  }\n  .preset .slide .info,\n  .preset .slide .msg {\n    position: absolute;\n    inset: 0;\n    margin: 0;\n    padding: 0;\n    display: flex;\n    flex-direction: column;\n    justify-content: center;\n    gap: 7px;\n    transition: transform 270ms cubic-bezier(0.25, 0.06, 0.19, 1);\n    font-size: 12px;\n    line-height: 18px;\n  }\n  .slide .msg {\n    transform: translateY(100%);\n  }\n  .slide .msg span:last-child {\n    color: var(--sub);\n  }\n  .preset.notice .slide .info {\n    transform: translateY(-100%);\n  }\n  .preset.notice .slide .msg {\n    transform: translateY(0);\n  }\n  .preset .verify .pin {\n    visibility: hidden;\n    opacity: 0;\n    pointer-events: none;\n  }\n  .preset[data-kind='fail'] .verify .pin.reached,\n  .preset[data-kind='warn'] .verify .pin.stop {\n    visibility: visible;\n    opacity: 1;\n    pointer-events: auto;\n  }\n  .preset[data-kind='fail'] .pin.reached:not(.stop) {\n    color: #7b7166;\n  }\n  .preset[data-kind='warn'] .verify u {\n    background: #358047;\n  }\n  .preset[data-kind='warn'] .pin.stop {\n    color: #c28613;\n  }\n\n  .preset[data-kind='off'] {\n    background: color-mix(in srgb, var(--paper), gray 14%);\n    color: var(--sub);\n    --line: 1px solid var(--edge);\n    --hover: var(--dsw-alias-bg-layer-2, #dedbd6);\n  }\n  .preset[data-kind='off'] .openTile .info {\n    color: var(--sub);\n  }\n  .preset[data-kind='off'] .verify {\n    background: transparent;\n    cursor: default;\n  }\n  .preset[data-kind='off'] .actions {\n    color: inherit;\n  }\n  .editor header {\n    min-height: 54px;\n  }\n  .preset[data-kind='off'] .verify u {\n    background: #aaa7a1;\n  }\n  .preset[data-kind='off'] .verify > span {\n    color: var(--sub);\n  }\n\n  #tiles {\n    margin-top: 16px;\n    min-height: 622px;\n    align-content: start;\n    grid-template-columns: repeat(3, minmax(0, 1fr));\n  }\n  .studioBoard {\n    container-type: inline-size;\n    border: var(--line);\n    border-radius: 11px;\n    padding: 0 16px 16px;\n    position: relative;\n  }\n  .testBar {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    height: 65px;\n    border-bottom: var(--line);\n    position: relative;\n    z-index: 8;\n  }\n  .testBar > b {\n    font-size: 15px;\n    white-space: nowrap;\n  }\n  .testArea {\n    display: flex;\n    align-items: center;\n    gap: 12px;\n    min-width: 0;\n  }\n  .testHint {\n    font-size: 11px;\n    color: var(--sub);\n    line-height: 16px;\n    text-align: right;\n    min-width: 0;\n    transition:\n      opacity 120ms,\n      transform 160ms;\n  }\n  .testHint span {\n    display: block;\n    white-space: nowrap;\n    text-overflow: ellipsis;\n    overflow: hidden;\n  }\n  .testHint span + span {\n    margin-top: 2px;\n  }\n\n  .translation {\n    overflow: hidden;\n    max-width: 0;\n    opacity: 0;\n    visibility: hidden;\n    margin-left: -12px;\n    transition:\n      max-width 230ms cubic-bezier(0.25, 0.06, 0.19, 1),\n      opacity 140ms,\n      margin-left 230ms,\n      visibility 230ms;\n    font-variant-numeric: tabular-nums;\n  }\n  .translation.visible {\n    max-width: 185px;\n    opacity: 1;\n    visibility: visible;\n    margin-left: 0;\n  }\n  .translation.working span:first-child:before {\n    content: '';\n    display: inline-block;\n    width: 9px;\n    height: 9px;\n    margin-right: 6px;\n    vertical-align: -1px;\n    border: 1.5px solid var(--edge);\n    border-top-color: var(--brand);\n    border-radius: 50%;\n    animation: studio-spin 0.85s linear infinite;\n  }\n  @keyframes studio-spin {\n    to {\n      transform: rotate(360deg);\n    }\n  }\n  .card p span {\n    animation: studio-hint 220ms ease-out;\n  }\n  @media (prefers-reduced-motion: reduce) {\n    .translation.working span:first-child:before {\n      animation: none;\n    }\n  }\n  .auxButton {\n    width: 52px;\n    height: 33px;\n    flex: none;\n    padding: 0;\n    border: var(--line);\n    border-radius: 22px;\n    transition: background-color 120ms;\n  }\n  .auxButton:hover:not(:disabled) {\n    background: color-mix(in srgb, currentColor 5%, transparent);\n  }\n  .testHint.badTest {\n    color: var(--danger, #ba3925);\n  }\n  @media (prefers-reduced-motion: no-preference) {\n    .testHint {\n      animation: studio-hint 180ms cubic-bezier(0.25, 0.06, 0.19, 1);\n    }\n  }\n  @keyframes studio-hint {\n    from {\n      opacity: 0;\n      transform: translateY(3px);\n    }\n  }\n  @container (max-width:736px) {\n    #tiles {\n      grid-template-columns: repeat(2, minmax(0, 1fr));\n    }\n  }\n  @container (max-width:516px) {\n    #tiles {\n      grid-template-columns: minmax(0, 1fr);\n    }\n  }\n  dialog {\n    color: inherit;\n    font: inherit;\n  }\n  dialog.editor {\n    width: calc(100vw - 2 * var(--gap));\n    height: calc(100dvh - var(--chrome) - 2 * var(--gap));\n    max-width: none;\n    max-height: none;\n    padding: 0;\n    border: none;\n    margin: 0;\n  }\n  .editor .toggle {\n    border-radius: 11px !important;\n  }\n  .editor .toggle:before {\n    border-radius: 50% !important;\n  }\n  dialog.editor:not([open]) {\n    display: none;\n  }\n  .editor article {\n    min-height: 0;\n    overscroll-behavior: contain;\n  }\n  .preset[data-kind='off'] {\n    color: var(--sub);\n  }\n  #tiles .preset[data-kind='warn'].review .verify u {\n    background: var(--ink);\n  }\n  button:disabled {\n    cursor: default;\n  }\n  #tiles .verify > span {\n    text-align: center;\n  }\n  .card .row {\n    padding: 0;\n    align-items: flex-start;\n  }\n  .card .row button:first-child {\n    text-align: left;\n    padding: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n  }\n  .card p {\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n    overflow: hidden;\n    overflow-wrap: anywhere;\n  }\n  #remove p {\n    white-space: pre-wrap;\n    max-height: 52vh;\n    overflow: auto;\n  }\n  .choices {\n    animation: menu-in 0.19s ease-out;\n  }\n  @keyframes menu-in {\n    from {\n      opacity: 0;\n      transform: translateY(var(--dy));\n    }\n  }\n  @keyframes tile-in {\n    from {\n      opacity: 0.5;\n      transform: translateY(5px);\n    }\n  }\n  .fresh {\n    animation: tile-in 0.205s ease-out;\n  }\n  @media (prefers-reduced-motion: reduce) {\n    * {\n      animation: none !important;\n      transition: none !important;\n    }\n  }\n  #save:disabled,\n  .auxButton:disabled {\n    opacity: 0.5;\n  }\n  #tiles .preset[data-kind='wait'] {\n    --ink: var(--sub);\n  }\n  footer small {\n    overflow-wrap: anywhere;\n  }\n\n  @media (max-width: 500px) {\n    footer {\n      flex-wrap: wrap;\n    }\n  }\n  .roleBar {\n    position: relative;\n  }\n  .sampleMenu small {\n    display: block;\n    padding: 8px;\n  }\n  .sample {\n    position: absolute;\n    right: 72px;\n    top: 10px;\n    z-index: 3;\n  }\n  .sample .anchor {\n    border: var(--line);\n    border-radius: 20px;\n    padding: 4px 11px;\n    display: flex;\n    align-items: center;\n    font-size: 12px;\n  }\n  .sample .anchor span {\n    white-space: pre;\n    max-width: 0;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    transition: max-width 0.235s cubic-bezier(0.25, 0.06, 0.19, 1.035);\n    color: var(--sub);\n  }\n  .sample .anchor span:before {\n    content: ' ';\n  }\n  .sample.expanded span {\n    max-width: 125px;\n  }\n  .sample .anchor i {\n    width: 6px;\n    height: 6px;\n    border: solid currentColor;\n    border-width: 0 1px 1px 0;\n    transform: translateY(-2px) rotate(45deg);\n    margin-left: 9px;\n  }\n  .sample .sampleMenu {\n    position: absolute;\n    top: calc(100% + 6px);\n    right: 0;\n    width: 180px;\n    background: var(--paper);\n    padding: 5px;\n    border: var(--line);\n    border-radius: 11px;\n    box-shadow: 0 6px 20px #3925101c;\n    max-height: 35vh;\n    overflow: auto;\n    animation: studio-sample-in 0.2s ease;\n  }\n  .sample .sampleMenu button {\n    display: block;\n    width: 100%;\n    text-align: left;\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n  }\n  .sampleMenu em {\n    float: right;\n    color: var(--brand);\n  }\n  .identity .split {\n    display: grid;\n    grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);\n    height: 100px;\n    gap: 0;\n    margin-bottom: 16px;\n    transition:\n      height 0.26s,\n      grid-template-columns 0.26s,\n      gap 0.26s;\n    transition-timing-function: cubic-bezier(0.25, 0.06, 0.19, 1.035);\n  }\n  @supports (field-sizing: content) {\n    .identity .split:not(.dual) {\n      height: auto;\n    }\n    .identity .split:not(.dual) textarea {\n      field-sizing: content;\n      height: auto;\n      min-height: 100px;\n      overscroll-behavior: auto;\n    }\n  }\n  .identity .split.dual {\n    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);\n    height: clamp(250px, 57dvh, 800px);\n    gap: 16px;\n  }\n  .split textarea,\n  .split pre {\n    font: inherit;\n    line-height: 1.8;\n    margin: 0;\n    min-width: 0;\n    min-height: 0;\n    resize: none;\n    height: 100%;\n    overflow: auto;\n    white-space: pre-wrap;\n    overflow-wrap: anywhere;\n    scrollbar-width: thin;\n    scrollbar-color: var(--edge) transparent;\n    overscroll-behavior: contain;\n    padding: 12px 14px;\n    tab-size: 4;\n  }\n  .split pre {\n    border-radius: 7px;\n    background: color-mix(in srgb, currentColor 4%, transparent);\n    user-select: text;\n    animation: studio-sample-in 0.24s ease;\n  }\n  @keyframes studio-sample-in {\n    from {\n      opacity: 0;\n      transform: translateY(-6px);\n    }\n  }\n  @media (max-width: 620px) {\n    .identity .split.dual {\n      grid-template-columns: minmax(0, 1fr);\n      grid-template-rows: 1fr 1fr;\n      height: 65dvh;\n    }\n    .sample span {\n      max-width: 80px !important;\n    }\n  }\n  .editor article {\n    overflow-anchor: none;\n  }\n  .split pre {\n    color: var(--dsw-alias-label-primary);\n    font-family: inherit;\n  }\n}\n";
 
-// src/api.js
-var api = async (action, body) => {
-  const res = await fetch("/api/preset-studio", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, body })
-  });
-  const value = await res.json().catch(() => {
-    throw Error("\u63A5\u53E3\u5F02\u5E38");
-  });
-  if (!res.ok) throw Error(value.error || "\u8BF7\u6C42\u5931\u8D25");
-  return value;
-};
-function purpose(name) {
-  if (/^(subagent|list_agents|workflow|list_subagent)/.test(name)) return "\u591A\u667A\u80FD\u4F53";
-  if (/^(skill|plugin_|cordis_)/.test(name)) return "\u6280\u80FD\u4E0E\u63D2\u4EF6";
-  if (/^(todo_|update_goal|create_goal)/.test(name)) return "\u4EFB\u52A1\u89C4\u5212";
-  if (name === "ask_user_question") return "\u7528\u6237\u4EA4\u4E92";
-  if (/^(read|glob|grep)/.test(name)) return "\u6587\u4EF6\u8BFB\u53D6";
-  if (["edit", "write", "apply_patch"].includes(name)) return "\u6587\u4EF6\u4FEE\u6539";
-  if (/^(terminal_|pwsh|bash|job_)/.test(name)) return "\u7EC8\u7AEF\u4E0E\u4EFB\u52A1";
-  if (name.startsWith("session_")) return "\u4F1A\u8BDD\u67E5\u8BE2";
-  if (/^(web_|anysearch)/.test(name)) return "\u7F51\u7EDC";
-  if (/^(project|projectKnowledge|projectMemory)/.test(name)) return "\u9879\u76EE";
-  return "\u5176\u4ED6";
-}
-
 // src/gallery.jsx
 var import_react2 = __toESM(require("react"), 1);
 
@@ -194,7 +282,8 @@ function failure(message = "", stage = -1) {
   if (/ENOSPC/.test(message)) return fail(3, "\u4FDD\u5B58\u5931\u8D25 \xB7 \u78C1\u76D8\u7A7A\u95F4\u4E0D\u8DB3\u3002", "\u91CA\u653E\u7A7A\u95F4\u540E\u91CD\u8BD5\u3002");
   if (/EACCES|EPERM|EROFS/.test(message))
     return fail(stage === 2 ? 2 : 3, "\u65E0\u6CD5\u8BBF\u95EE\u672C\u673A\u6587\u4EF6\u3002", "\u68C0\u67E5\u76EE\u5F55\u6743\u9650\u540E\u91CD\u8BD5\u3002");
-  if (message.includes("CHECK_OK")) return fail(2, "\u65E0\u5934\u6D4B\u8BD5 \xB7 \u56DE\u590D\u4E0D\u7B26\u5408\u8981\u6C42\u3002", "\u8BF7\u68C0\u67E5 DSH \u8F85\u52A9\u6A21\u578B\u540E\u91CD\u8BD5\u3002");
+  if (message.includes("CHECK_OK"))
+    return fail(2, "\u65E0\u5934\u6D4B\u8BD5 \xB7 \u56DE\u590D\u4E0D\u7B26\u5408\u8981\u6C42\u3002", "\u8BF7\u68C0\u67E5 DSH \u8F85\u52A9\u6A21\u578B\u540E\u91CD\u8BD5\u3002");
   if (stage === 2)
     return fail(
       2,
@@ -208,6 +297,8 @@ function status(r, data) {
   if (r.disabled) return ["off", "\u505C\u7528", 100];
   if (data.unavailable) return failure(data.unavailable);
   if (r.error) return failure(r.error, r.failure);
+  if (r.issueKind === "register") return failure(r.issue, 3);
+  if (r.issueKind === "api") return failure(r.issue);
   const removed = (r.baseline || []).filter((n) => !data.tools.some((t) => t.name === n));
   if (removed.length && r.review !== data.signature)
     return [
@@ -218,9 +309,11 @@ function status(r, data) {
       "\u5DE5\u5177\u626B\u63CF \xB7 \u51CF\u5C11 " + removed.length + " \u9879\u3002",
       "\u6253\u5F00\u9884\u8BBE\uFF0C\u6838\u5BF9\u540E\u4FDD\u5B58\u5E76\u590D\u9A8C\u3002"
     ];
+  if (r.issueKind === "review") return ["warn", "\u590D\u9A8C", 0, -1, r.issue, "\u8BF7\u6838\u5BF9\u9884\u8BBE\u540E\u91CD\u65B0\u9A8C\u8BC1\u3002"];
   if (r.issue) return failure(r.issue, 3);
   if (!r.active || r.draft) return ["idle", r.active ? "\u590D\u9A8C" : "\u9A8C\u8BC1", 0];
-  if (!r.loaded || r.active.signature !== data.signature) return failure("\u73AF\u5883\u53D8\u5316");
+  if (!r.loaded) return failure("\u9884\u8BBE\u5C1A\u672A\u6CE8\u518C", 3);
+  if (r.active.signature !== data.signature) return failure("\u73AF\u5883\u53D8\u5316");
   if (r.added?.length)
     return [
       "warn",
@@ -938,6 +1031,7 @@ function Panel() {
 var client_default = {
   inject: ["slots"],
   apply(ctx) {
+    ctx.effect(() => watchNotice(ctx), "studio:notice");
     ctx.effect(
       () => ctx.slots.inject(
         "plugins.bundle.config",

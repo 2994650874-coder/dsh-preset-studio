@@ -1,3 +1,4 @@
+import { watchNotice } from './notice.js'
 import { ModelHint } from './controls.jsx'
 import React, { useEffect, useState, useRef } from 'react'
 import styles from './styles.css'
@@ -190,6 +191,7 @@ function Panel() {
 export default {
   inject: ['slots'],
   apply(ctx) {
+    ctx.effect(() => watchNotice(ctx), 'studio:notice')
     ctx.effect(
       () =>
         ctx.slots.inject('plugins.bundle.config', () =>

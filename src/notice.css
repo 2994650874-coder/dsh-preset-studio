@@ -1,0 +1,70 @@
+.studio-notice {
+  position: fixed;
+  right: min(32px, 4vw);
+  top: 60px;
+  z-index: 12000;
+  width: min(364px, 92vw);
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid var(--dsw-alias-border-l2, #dfd6c9);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, #faf6ef);
+  color: var(--dsw-alias-label-primary, #352719);
+  box-shadow: 0 4px 12px #0002;
+  font-size: 13px;
+  line-height: 1.6;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  animation: studio-drop 190ms cubic-bezier(0.2, 0.85, 0.25, 1);
+}
+.studio-notice strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+.studio-notice strong::before {
+  content: '!';
+  display: grid;
+  place-items: center;
+  border: 1.5px solid;
+  color: #cf5443;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font: bold 12px Arial;
+}
+.studio-notice.review strong::before {
+  color: #bd800f;
+}
+.studio-notice button {
+  background: transparent;
+  color: var(--dsw-alias-brand-primary, #a6683f);
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+  margin-top: 10px;
+}
+.studio-notice button:first-of-type {
+  float: right;
+  font-size: 18px;
+  line-height: 22px;
+  width: 22px;
+  margin: 0 0 0 8px;
+}
+.studio-notice button:hover {
+  text-decoration: underline;
+}
+@keyframes studio-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-notice {
+    animation: none;
+  }
+}

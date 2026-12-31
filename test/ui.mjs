@@ -113,7 +113,12 @@ export async function check(page, api, assistantRequests, setFailure) {
     await click('想了解哪个工具？')
     const draft = l('.helper textarea')
     await l('.helper .plus').click()
-    await l('.toolList').getByText('write', { exact: true }).click()
+    const choices = l('.toolList')
+    await choices.evaluate(async (menu) => {
+      await Promise.allSettled(menu.getAnimations().map((a) => a.finished))
+      menu.scrollTop = menu.scrollHeight
+    })
+    await choices.getByText('write', { exact: true }).click()
     await draft.fill('它做什么？')
     await draft.press('Enter')
     assert.equal(assistantRequests.length, 0)
@@ -181,7 +186,7 @@ export async function check(page, api, assistantRequests, setFailure) {
     const removedTool = async (route) => {
       const response = await route.fetch()
       const json = await response.json()
-      if (json.records?.[1]) {
+      if (json?.records?.[1]) {
         json.records[1].baseline = ['removed_tool']
         json.records[1].review = null
       }

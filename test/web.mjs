@@ -177,8 +177,46 @@ try {
       )
     return { page, api }
   }
+  if (process.env.STUDIO_UI) {
+    const dir = join(home, 'preset-studio')
+    await mkdir(dir, { recursive: true })
+    const records = [1, 2].map((i) => {
+      const id = 'studio-' + String(i).repeat(36)
+      return { id, active: { id, name: '环境样本' + i, signature: 'stale', deny: [] }, baseline: ['gone'] }
+    })
+    await writeFile(join(dir, 'settings.json'), JSON.stringify({ records, notes: {} }))
+  }
   let { page, api } = await launch()
   try {
+    if (process.env.STUDIO_UI) {
+      const n = page.locator('.studio-notice')
+      await n.waitFor({ timeout: 16000 })
+      assert.equal(await n.count(), 1)
+      assert.match(await n.innerText(), /2 个预设/)
+      assert.match(await n.innerText(), /请复检预设插件/)
+      assert.match(await n.innerText(), /环境样本1/)
+      if (await page.getByText('继续', { exact: true }).count())
+        await page.getByText('继续', { exact: true }).first().click()
+      await page.keyboard.press('Escape')
+      await n.getByText('前往预设管理器 ›').click()
+      await page.locator('.ps-root #add').waitFor()
+      await n.waitFor({ state: 'detached' })
+      for (const r of (await api('state')).records) await api('remove', { id: r.id })
+      assert.equal(await api('notice'), null)
+      const simulate = (detail) =>
+        page.evaluate((detail) => window.dispatchEvent(new CustomEvent('studio:notice', { detail })), detail)
+      for (const kind of ['api', 'register']) {
+        await simulate({ kind, count: 1 })
+        await page.locator('.studio-notice.' + kind).waitFor()
+        await n.getByLabel('关闭预设提醒').click()
+        await simulate({ kind, count: 1 })
+        assert.equal(await n.count(), 0)
+        await simulate(null)
+      }
+      console.log('Combined notice and DSH settings navigation passed')
+      await page.reload()
+      await page.waitForLoadState('networkidle')
+    }
     const items = await api('samples')
     console.log(
       'samples',
